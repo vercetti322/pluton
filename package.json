@@ -1,13 +1,19 @@
 {
-  "name": "pluton",
+  "name": "@vercetti322/pluton",
   "version": "0.0.1",
-  "private": true,
+  "description": "A TUI Agent Harness",
+  "license": "UNLICENSED",
+  "engines": { "bun": ">=1.3"},
   "type": "module",
+  "files": ["src", "tsconfig.json"],
   "scripts": {
     "dev": "bun --watch src/index.tsx",
     "start": "bun src/index.tsx",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
+  },
+  "bin": {
+    "pluton": "src/index.tsx"
   },
   "dependencies": {
     "@opentui/core": "^0.9.17",
