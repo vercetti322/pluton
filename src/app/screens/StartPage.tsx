@@ -3,6 +3,7 @@ import { useChooseProviderOnEnter, useQuitOnEscape } from '../../utils/keys';
 import { PlutonScreenProps } from '../../utils/types';
 import { SET_AI_PROVIDER_MESSAGE } from '../../utils/constants';
 import { useTypeWriter } from '../../utils/hooks';
+import { theme } from '../../ui/theme';
 import { BoxProps } from '@opentui/react';
 
 const style: BoxProps = {
@@ -20,7 +21,7 @@ export function StartPage({ navigate }: PlutonScreenProps) {
   return (
     <box {...style}>
       <Logo />
-      <text>{typed}</text>
+      <text fg={theme.text}>{typed}</text>
     </box>
   );
 }

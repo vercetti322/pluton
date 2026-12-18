@@ -7,11 +7,13 @@ import {
 } from '../../utils/types';
 import { StartPage } from './StartPage';
 import { ChooseProviderPage } from './ChooseProviderPage';
+import { ChatPage } from './ChatPage';
 
 export const PlutonScreenSet: Record<
   PlutonScreen,
   ComponentType<PlutonScreenProps>
 > = {
   [PlutonScreens.start]: StartPage,
+  [PlutonScreens.chat]: ChatPage,
   [PlutonScreens.chooseProvider]: ChooseProviderPage,
 };
