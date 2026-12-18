@@ -1,39 +1,28 @@
-import {
-  useKeyboard,
-  useRenderer,
-  useTerminalDimensions,
-} from '@opentui/react';
+import { useTerminalDimensions, BoxProps } from '@opentui/react';
 import { theme } from '../ui/theme';
-import { StartPage } from './screens/StartPage';
+import { createElement, useState } from 'react';
+import { PlutonScreen } from '../utils/types';
+import { ResizeScreenPage } from './screens/ResizeScreenPage';
+import { PlutonScreenSet } from './screens';
+import { MINIMUM_SIZE } from '../utils/constants';
 
-const MIN_WIDTH = 60;
-const MIN_HEIGHT = 16;
+const style: BoxProps = {
+  width: '100%',
+  height: '100%',
+  backgroundColor: theme.background,
+};
 
 export function App() {
-  const renderer = useRenderer();
-  const { width, height } = useTerminalDimensions();
-  const tooSmall = width < MIN_WIDTH || height < MIN_HEIGHT;
+  const [screen, setScreen] = useState<PlutonScreen>('start');
 
-  useKeyboard((key) => {
-    if (key.name === 'escape') renderer.destroy();
-  });
+  const { width, height } = useTerminalDimensions();
+  const tooSmall = width < MINIMUM_SIZE.width || height < MINIMUM_SIZE.height;
 
   return (
-    <box
-      width="100%"
-      height="100%"
-      flexDirection="column"
-      backgroundColor={theme.background}
-    >
-      {tooSmall ? (
-        <box flexGrow={1} justifyContent="center" alignItems="center">
-          <text fg={theme.text}>
-            Resize to at least {MIN_WIDTH}×{MIN_HEIGHT} (now {width}×{height})
-          </text>
-        </box>
-      ) : (
-        <StartPage />
-      )}
+    <box {...style}>
+      {tooSmall
+        ? createElement(ResizeScreenPage)
+        : createElement(PlutonScreenSet[screen], { navigate: setScreen })}
     </box>
   );
 }
