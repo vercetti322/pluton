@@ -5,19 +5,9 @@ export function useProviderConfigured(): boolean | null {
   const [configured, setConfigured] = useState<boolean | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-
     providerConfigured()
-      .then((ok) => {
-        if (!cancelled) setConfigured(ok);
-      })
-      .catch(() => {
-        if (!cancelled) setConfigured(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+      .then(setConfigured)
+      .catch(() => setConfigured(false));
   }, []);
 
   return configured;
