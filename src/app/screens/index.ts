@@ -5,13 +5,11 @@ import {
   type PlutonScreenProps,
   PlutonScreens,
 } from '../../utils/types';
-import { StartPage } from './StartPage';
 import { ChatPage } from './ChatPage';
 
 export const PlutonScreenSet: Record<
   PlutonScreen,
   ComponentType<PlutonScreenProps>
 > = {
-  [PlutonScreens.start]: StartPage,
   [PlutonScreens.chat]: ChatPage,
 };

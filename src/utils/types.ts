@@ -1,6 +1,5 @@
 /** screen type constants */
 export const PlutonScreens = {
-  start: 'start',
   chat: 'chat',
 } as const;
 

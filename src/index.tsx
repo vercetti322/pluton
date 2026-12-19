@@ -4,8 +4,8 @@ import { createRoot } from '@opentui/react';
 import { App } from './app/App';
 
 const renderer = await createCliRenderer({
-  // behaviour depends on context, can act as copy or interrupt
   exitOnCtrlC: false,
+  backgroundColor: '#000000',
   onDestroy: () => process.exit(0),
 });
 
