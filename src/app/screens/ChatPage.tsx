@@ -38,7 +38,12 @@ export function ChatPage({ navigate }: PlutonScreenProps) {
         <Logo />
       </box>
       <box {...promptStyle}>
-        <Prompt placeholder={placeholder} />
+        <Prompt
+          placeholder={placeholder}
+          model="Claude Sonnet 5.5"
+          provider="Anthropic"
+          variant="Medium"
+        />
       </box>
     </box>
   );

@@ -1,31 +1,53 @@
 import { useState } from 'react';
+import { homedir } from 'node:os';
+import { sep } from 'node:path';
 import { useTerminalDimensions } from '@opentui/react';
 
-const PROMPT_WIDTH_PERCENT = 0.85; // 75% of the terminal width
+const PROMPT_WIDTH_PERCENT = 0.85;
 const MIN_WIDTH = 40;
 const MAX_WIDTH = 120;
 
-// Input is 1 line + paddingTop 1 + paddingBottom 1 = 3 rows.
-// If you change the padding or the input height, change this too.
 const BAR_ROWS = 3;
-const BAR_CHAR = '▌'; // left 1/4 block. Try '▏' (1/8, thinner) or '▌' (1/2, thicker)
+const BAR_CHAR = '▌';
+
+const DEFAULT_STATUS = 'No provider connected'; // shown when nothing is configured
 
 const theme = {
   bar: '#FFFFFF',
   inputBg: '#1F1F1F',
   text: '#F2F2F2',
+  status: '#FFFFFF',
   placeholder: '#6B6B6B',
-  muted: '#666666',
 };
 
 type Props = {
   placeholder?: string;
-  onSubmit?: (value: string) => void;
+  cwd?: string;
+  provider?: string;
+  model?: string;
+  variant?: string;
 };
+
+function shortenHome(path: string): string {
+  const home = homedir();
+  if (path === home) return '~';
+  if (path.startsWith(home + sep)) return '~' + path.slice(home.length);
+  return path;
+}
+
+// Keeps the end of the path, since that's the useful part
+function truncateStart(text: string, max: number): string {
+  if (max <= 1) return '';
+  if (text.length <= max) return text;
+  return '…' + text.slice(text.length - (max - 1));
+}
 
 export function Prompt({
   placeholder = 'Ask pluton anything...',
-  onSubmit,
+  cwd = process.cwd(),
+  provider,
+  model,
+  variant,
 }: Readonly<Props>) {
   const [value, setValue] = useState('');
   const { width: termWidth } = useTerminalDimensions();
@@ -35,16 +57,21 @@ export function Prompt({
     Math.min(MAX_WIDTH, Math.floor(termWidth * PROMPT_WIDTH_PERCENT)),
   );
 
-  const handleSubmit = (submitted: string) => {
-    const text = submitted.trim();
-    if (!text) return;
-    onSubmit?.(text);
-    setValue('');
-  };
+  // Right side of the status row
+  const configured = Boolean(model || provider);
+  const rightText = configured
+    ? [model, variant, provider].filter(Boolean).join(' · ')
+    : DEFAULT_STATUS;
+
+  // Left side: shrink the path so it never collides with the right side
+  // (keeps a 2-column minimum gap)
+  const cwdText = truncateStart(
+    shortenHome(cwd),
+    Math.max(8, width - rightText.length - 2),
+  );
 
   return (
     <box flexDirection="column" width={width} flexShrink={0}>
-      {/* gap={1} puts one empty column between the bar and the gray box */}
       <box flexDirection="row" width="100%">
         {/* Thin bar: partial-width block characters, one per row */}
         <box width={1} flexShrink={0} flexDirection="column">
@@ -70,15 +97,24 @@ export function Prompt({
             value={value}
             placeholder={placeholder}
             onInput={setValue}
-            onSubmit={handleSubmit}
             textColor={theme.text}
             placeholderColor={theme.placeholder}
             backgroundColor={theme.inputBg}
             focusedBackgroundColor={theme.inputBg}
             cursorColor={theme.text}
-            cursorStyle={{ style: 'block', blinking: true }}
           />
         </box>
+      </box>
+
+      {/* Status row: same width as the prompt, edges line up with it */}
+      <box
+        flexDirection="row"
+        marginTop={1}
+        justifyContent="space-between"
+        width="100%"
+      >
+        <text fg={theme.status}>{cwdText}</text>
+        <text fg={theme.status}>{rightText}</text>
       </box>
     </box>
   );
