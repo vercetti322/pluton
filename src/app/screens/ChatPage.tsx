@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Logo } from '../../ui/components/Logo';
 import { Prompt } from '../../ui/components/Prompt';
-import { providerConfigured } from '../../utils/config';
 import { useQuitOnEscape } from '../../utils/keys';
 import { PlutonScreenProps } from '../../utils/types';
 import { BoxProps } from '@opentui/react';
