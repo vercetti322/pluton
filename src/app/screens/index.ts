@@ -6,7 +6,6 @@ import {
   PlutonScreens,
 } from '../../utils/types';
 import { StartPage } from './StartPage';
-import { ChooseProviderPage } from './ChooseProviderPage';
 import { ChatPage } from './ChatPage';
 
 export const PlutonScreenSet: Record<
@@ -15,5 +14,4 @@ export const PlutonScreenSet: Record<
 > = {
   [PlutonScreens.start]: StartPage,
   [PlutonScreens.chat]: ChatPage,
-  [PlutonScreens.chooseProvider]: ChooseProviderPage,
 };

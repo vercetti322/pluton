@@ -2,7 +2,6 @@
 export const PlutonScreens = {
   start: 'start',
   chat: 'chat',
-  chooseProvider: 'chooseProvider',
 } as const;
 
 /** type of screen */
