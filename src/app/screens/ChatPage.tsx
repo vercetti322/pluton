@@ -1,8 +1,11 @@
+import { useEffect, useState } from 'react';
 import { Logo } from '../../ui/components/Logo';
 import { Prompt } from '../../ui/components/Prompt';
+import { providerConfigured } from '../../utils/config';
 import { useQuitOnEscape } from '../../utils/keys';
 import { PlutonScreenProps } from '../../utils/types';
 import { BoxProps } from '@opentui/react';
+import { useProviderConfigured } from '../../utils/hooks';
 
 const rootStyle: BoxProps = {
   width: '100%',
@@ -26,6 +29,10 @@ const promptStyle: BoxProps = {
 
 export function ChatPage({ navigate }: PlutonScreenProps) {
   useQuitOnEscape();
+  const configured = useProviderConfigured();
+
+  const placeholder =
+    configured === null ? '' : 'Type /login to connect AI provider';
 
   return (
     <box {...rootStyle}>
@@ -33,7 +40,7 @@ export function ChatPage({ navigate }: PlutonScreenProps) {
         <Logo />
       </box>
       <box {...promptStyle}>
-        <Prompt />
+        <Prompt placeholder={placeholder} />
       </box>
     </box>
   );

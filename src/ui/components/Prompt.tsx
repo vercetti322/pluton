@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTerminalDimensions } from '@opentui/react';
 
-const PROMPT_WIDTH_PERCENT = 0.75; // 75% of the terminal width
+const PROMPT_WIDTH_PERCENT = 0.85; // 75% of the terminal width
 const MIN_WIDTH = 40;
 const MAX_WIDTH = 120;
 
@@ -76,6 +76,7 @@ export function Prompt({
             backgroundColor={theme.inputBg}
             focusedBackgroundColor={theme.inputBg}
             cursorColor={theme.text}
+            cursorStyle={{ style: 'block', blinking: true }}
           />
         </box>
       </box>
