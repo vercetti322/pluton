@@ -41,7 +41,7 @@ export function ProviderList({
   return (
     <scrollbox
       ref={scrollRef}
-      width="50%"
+      width="45%"
       flexGrow={1}
       minHeight={0}
       scrollY
