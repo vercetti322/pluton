@@ -5,4 +5,8 @@ export const ALLOWED_PROVIDERS = [
   'google',
   'github-copilot',
   'openrouter',
+  'deepseek',
+  'mistral',
+  'groq',
+  'xai',
 ];
