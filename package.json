@@ -1,6 +1,6 @@
 {
   "name": "@vercetti322/pluton",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A TUI Agent Harness",
   "license": "UNLICENSED",
   "publishConfig": {

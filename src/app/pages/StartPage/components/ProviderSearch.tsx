@@ -6,7 +6,6 @@ export function ProviderSearch({ filter }: Readonly<{ filter: string }>) {
       flexDirection="row"
       gap={1}
       flexShrink={0}
-      paddingLeft={2}
     >
       <text fg={THEME.colors.accent}>›</text>
       <text

@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { sep } from 'node:path';
-import packageJson from '../../../../../package.json' with { type: 'json' };
 import { THEME } from '../../../../theme';
 
 function getCwd(max = 26): string {
@@ -12,17 +11,18 @@ function getCwd(max = 26): string {
     cwd = '~' + cwd.slice(home.length);
   }
 
-  return cwd.length > max ? '…' + cwd.slice(-(max - 1)) : cwd;
+  return cwd;
 }
 
 function getBranch(): string {
   try {
-    return (
+    const branch =
       execFileSync('git', ['branch', '--show-current'], {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim() || 'detached'
-    );
+      }).trim() || 'detached';
+
+    return branch.length > 20 ? `${branch.slice(0, 17)}...` : branch;
   } catch {
     return 'none';
   }
@@ -40,9 +40,6 @@ export function InfoPanel() {
     <box flexDirection="row" flexShrink={0}>
       <text fg={THEME.colors.foreground}>{cwd.value}</text>
       <text fg={THEME.colors.accent}> git:{branch.value}</text>
-      <text fg={THEME.colors.mutedForeground}>
-        {' · '}v{packageJson.version}
-      </text>
     </box>
   );
 }
