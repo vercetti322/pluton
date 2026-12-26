@@ -53,11 +53,17 @@ export function StartPage({
         />
       ) : (
         <>
-          <ProviderSearch filter={filter} />
-          <ProviderList
-            providers={filteredProviders}
-            selectedIndex={selectedIndex}
-          />
+          <box
+            width="55%"
+            alignSelf="center"
+            flexDirection="column"
+          >
+            <ProviderSearch filter={filter} />
+            <ProviderList
+              providers={filteredProviders}
+              selectedIndex={selectedIndex}
+            />
+          </box>
         </>
       )}
 
