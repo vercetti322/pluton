@@ -7,7 +7,7 @@ import type {
 } from '../../../../sdk/auth/types';
 import { loginProvider } from '../../../../sdk/auth/api';
 import { THEME } from '../../../../theme';
-import { openExternalUrl } from '../../../utils/openExternalUrl';
+import { openExternalUrl } from '../../../hooks/openExternalUrl';
 import { DeviceCode } from './DeviceCode';
 
 type PendingPrompt = {
