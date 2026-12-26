@@ -13,9 +13,7 @@ function ProviderRow({
       width="100%"
       paddingLeft={1}
       backgroundColor={
-        selected
-          ? THEME.colors.selectedBackground
-          : THEME.colors.background
+        selected ? THEME.colors.selectedBackground : THEME.colors.background
       }
     >
       <text fg={THEME.colors.foreground}>
@@ -44,9 +42,8 @@ export function ProviderList({
     <scrollbox
       ref={scrollRef}
       width="100%"
-      height={8}
+      height={6}
       scrollY
-      paddingLeft={2}
       verticalScrollbarOptions={{
         visible: false,
       }}

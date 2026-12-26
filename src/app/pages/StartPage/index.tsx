@@ -35,36 +35,34 @@ export function StartPage({
         alignItems="flex-start"
         gap={4}
         paddingTop={3}
-        marginBottom={4}
+        marginBottom={3}
         flexShrink={0}
       >
         <PlutonLogo />
       </box>
 
-      <text fg={THEME.colors.primary} paddingLeft={2}>
-        {selectedProvider
-          ? `Log into ${selectedProvider.name}`
-          : 'Welcome! To start, log into your AI provider.'}
-      </text>
       {selectedProvider ? (
-        <ProviderAuthFlow
-          provider={selectedProvider}
-          onConfigured={onProviderConfigured}
-        />
+        <box width="45%" flexDirection="column" gap={1} alignSelf="center">
+          <text paddingLeft={2} fg={THEME.colors.primary}>
+            Log into {selectedProvider.name}
+          </text>
+
+          <ProviderAuthFlow
+            provider={selectedProvider}
+            onConfigured={onProviderConfigured}
+          />
+        </box>
       ) : (
-        <>
-          <box
-            width="55%"
-            alignSelf="center"
-            flexDirection="column"
-          >
-            <ProviderSearch filter={filter} />
-            <ProviderList
-              providers={filteredProviders}
-              selectedIndex={selectedIndex}
-            />
-          </box>
-        </>
+        <box width="45%" flexDirection="column" gap={1} alignSelf="center">
+          <text fg={THEME.colors.primary}>
+            Welcome! To start, log into your AI provider.
+          </text>
+          <ProviderSearch filter={filter} />
+          <ProviderList
+            providers={filteredProviders}
+            selectedIndex={selectedIndex}
+          />
+        </box>
       )}
 
       <box
