@@ -43,7 +43,7 @@ export function ProviderList({
   return (
     <scrollbox
       ref={scrollRef}
-      width="55%"
+      width="100%"
       height={8}
       scrollY
       paddingLeft={2}
