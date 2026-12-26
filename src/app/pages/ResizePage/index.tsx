@@ -1,4 +1,4 @@
-import { THEME } from '../../ui/theme';
+import { THEME } from '../../../theme';
 
 type ResizePageProps = {
   width: number;
@@ -23,8 +23,8 @@ export function ResizePage({
       gap={1}
       backgroundColor={THEME.colors.background}
     >
-      <text fg={THEME.colors.yellow}>Please resize your terminal</text>
-      <text fg={THEME.colors.muted}>
+      <text fg={THEME.colors.accent}>Please resize your terminal</text>
+      <text fg={THEME.colors.mutedForeground}>
         need {minWidth}×{minHeight}, now {width}×{height}
       </text>
     </box>

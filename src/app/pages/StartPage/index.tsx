@@ -1,11 +1,11 @@
-import type { PlutonProvider } from '../../sdk/auth/types';
-import { THEME } from '../../ui/theme';
-import { InfoPanel } from '../../ui/components/InfoPanel';
-import { useProviderPicker } from '../hooks/useProviderPicker';
-import PlutonLogo from '../../ui/components/Logo';
-import { ProviderSearch } from '../../ui/components/ProviderSearch';
-import { ProviderList } from '../../ui/components/ProviderList';
-import { KeyHints } from '../../ui/components/KeyHints';
+import type { PlutonProvider } from '../../../sdk/auth/types';
+import { THEME } from '../../../theme';
+import { useProviderPicker } from '../../hooks/useProviderPicker';
+import { InfoPanel } from './components/InfoPanel';
+import { KeyHints } from './components/KeyHints';
+import PlutonLogo from '../../common/Logo';
+import { ProviderList } from './components/ProviderList';
+import { ProviderSearch } from './components/ProviderSearch';
 
 interface StartPageProps {
   providers: PlutonProvider[];
@@ -15,14 +15,7 @@ export function StartPage({ providers }: Readonly<StartPageProps>) {
   const { filter, filteredProviders, selectedIndex } =
     useProviderPicker(providers);
   return (
-    <box
-      width="100%"
-      height="100%"
-      flexDirection="column"
-      padding={2}
-      gap={1}
-      backgroundColor={THEME.colors.background}
-    >
+    <box width="100%" height="100%" flexDirection="column" padding={2} gap={1}>
       {/* logo */}
       <box
         flexDirection="row"
@@ -36,7 +29,7 @@ export function StartPage({ providers }: Readonly<StartPageProps>) {
         <PlutonLogo />
       </box>
 
-      <text fg={THEME.colors.primary}>
+      <text fg={THEME.colors.primary} paddingLeft={2}>
         Welcome! To start, log into your AI provider.
       </text>
       <ProviderSearch filter={filter} />
@@ -46,10 +39,18 @@ export function StartPage({ providers }: Readonly<StartPageProps>) {
       />
 
       <box
-        marginTop="auto"
+        position="absolute"
+        bottom={0}
+        left={0}
+        right={0}
+        width="100%"
+        boxSizing="border-box"
+        marginBottom={2}
         paddingTop={1}
+        paddingLeft={2}
+        paddingRight={2}
         flexDirection="row"
-        flexWrap="wrap"
+        flexWrap="no-wrap"
         justifyContent="space-between"
         columnGap={3}
         flexShrink={0}

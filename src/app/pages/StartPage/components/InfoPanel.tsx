@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { sep } from 'node:path';
-import { THEME } from '../../ui/theme';
+import packageJson from '../../../../../package.json' with { type: 'json' };
+import { THEME } from '../../../../theme';
 
 function getCwd(max = 26): string {
   const home = homedir();
@@ -11,7 +12,6 @@ function getCwd(max = 26): string {
     cwd = '~' + cwd.slice(home.length);
   }
 
-  // keep the end of long paths, which is the useful part
   return cwd.length > max ? '…' + cwd.slice(-(max - 1)) : cwd;
 }
 
@@ -28,7 +28,6 @@ function getBranch(): string {
   }
 }
 
-// read once at startup
 const DETAILS = [
   { label: 'cwd', value: getCwd() },
   { label: 'branch', value: getBranch() },
@@ -39,8 +38,11 @@ export function InfoPanel() {
 
   return (
     <box flexDirection="row" flexShrink={0}>
-      <text fg={THEME.colors.text}>{cwd.value}</text>
+      <text fg={THEME.colors.foreground}>{cwd.value}</text>
       <text fg={THEME.colors.accent}> git:{branch.value}</text>
+      <text fg={THEME.colors.mutedForeground}>
+        {' · '}v{packageJson.version}
+      </text>
     </box>
   );
 }

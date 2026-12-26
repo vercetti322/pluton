@@ -1,5 +1,5 @@
-import { PlutonProvider } from '../../sdk/auth/types';
-import { THEME } from '../../ui/theme';
+import type { PlutonProvider } from '../../../../sdk/auth/types';
+import { THEME } from '../../../../theme';
 import { useEffect, useRef } from 'react';
 import type { ScrollBoxRenderable } from '@opentui/core';
 
@@ -13,10 +13,12 @@ function ProviderRow({
       width="100%"
       paddingLeft={1}
       backgroundColor={
-        selected ? THEME.colors.primary : THEME.colors.background
+        selected
+          ? THEME.colors.selectedBackground
+          : THEME.colors.background
       }
     >
-      <text fg={THEME.colors.text}>
+      <text fg={THEME.colors.foreground}>
         {selected ? <strong> {name}</strong> : ` ${name}`}
       </text>
     </box>
@@ -41,10 +43,10 @@ export function ProviderList({
   return (
     <scrollbox
       ref={scrollRef}
-      width="45%"
-      flexGrow={1}
-      minHeight={0}
+      width="55%"
+      height={8}
       scrollY
+      paddingLeft={2}
       verticalScrollbarOptions={{
         visible: false,
       }}
