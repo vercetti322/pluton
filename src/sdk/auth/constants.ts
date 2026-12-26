@@ -5,4 +5,4 @@ export const ALLOWED_PROVIDERS = [
   'google',
   'github-copilot',
   'openrouter',
-];
+] as const;

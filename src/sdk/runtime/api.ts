@@ -9,8 +9,10 @@ import { PLUTON_AUTH_PATH, PLUTON_MODELS_PATH, PLUTON_PATH } from './constants';
 import { buildPromptContext, initResources } from '../../core/prompt/resources';
 import { buildSystemPrompt } from '../../core/prompt/builder';
 import { createPromptExtension } from '../../core/prompt/extension';
+import type { PlutonCopilotSessionRuntime } from '../copilot/types';
 
 const agentRuntimeMap = new Map<string, AgentSessionRuntime>();
+const copilotRuntimeMap = new Map<string, PlutonCopilotSessionRuntime>();
 
 // singleton model runtime injected in all pi sessions
 let modelRuntime: ModelRuntime | undefined;
@@ -44,6 +46,62 @@ export function fetchAgentRuntime(sessionId: string): AgentSessionRuntime {
 }
 
 /**
+ * Retrieve a Copilot SDK runtime if one is registered for a Pluton session
+ */
+export function fetchCopilotRuntime(
+  sessionId: string,
+): PlutonCopilotSessionRuntime | undefined {
+  return copilotRuntimeMap.get(sessionId);
+}
+
+/**
+ * Retrieve the active runtime for a Pluton session
+ */
+export function fetchSessionRuntime(
+  sessionId: string,
+): AgentSessionRuntime | PlutonCopilotSessionRuntime {
+  return fetchCopilotRuntime(sessionId) ?? fetchAgentRuntime(sessionId);
+}
+
+/**
+ * Identify a Copilot SDK session runtime
+ */
+export function isCopilotRuntime(
+  runtime: AgentSessionRuntime | PlutonCopilotSessionRuntime,
+): runtime is PlutonCopilotSessionRuntime {
+  return 'kind' in runtime && runtime.kind === 'copilot';
+}
+
+/**
+ * Register a Copilot SDK runtime for a Pluton session
+ */
+export function registerCopilotRuntime(
+  sessionId: string,
+  runtime: PlutonCopilotSessionRuntime,
+): void {
+  copilotRuntimeMap.set(sessionId, runtime);
+}
+
+/**
+ * Replace a Copilot SDK runtime for a Pluton session
+ */
+export async function replaceCopilotRuntime(
+  sessionId: string,
+  runtime: PlutonCopilotSessionRuntime,
+): Promise<void> {
+  await copilotRuntimeMap.get(sessionId)?.dispose();
+  copilotRuntimeMap.set(sessionId, runtime);
+}
+
+/**
+ * Remove a Copilot SDK runtime from a Pluton session
+ */
+export async function removeCopilotRuntime(sessionId: string): Promise<void> {
+  await copilotRuntimeMap.get(sessionId)?.dispose();
+  copilotRuntimeMap.delete(sessionId);
+}
+
+/**
  * Remove pi agent runtie from in-memory map
  *
  * @param sessionId unique UUID for pluton session
@@ -52,6 +110,7 @@ export async function removeAgentRuntime(sessionId: string): Promise<void> {
   const runtime = agentRuntimeMap.get(sessionId);
   // idempotent so a non-existent runtime is handled
   await runtime?.dispose();
+  await removeCopilotRuntime(sessionId);
   agentRuntimeMap.delete(sessionId);
 }
 

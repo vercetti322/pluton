@@ -21,7 +21,13 @@ import {
   removeAgentRuntime,
   replaceAgentRuntime,
   fetchAgentRuntime,
+  fetchCopilotRuntime,
+  registerCopilotRuntime,
 } from '../runtime/api';
+import {
+  deleteCopilotSession,
+  resumeCopilotRuntime,
+} from '../copilot/api';
 import { PLUTON_PATH, PI_SESSION_PATH } from '../runtime/constants';
 
 /**
@@ -67,6 +73,7 @@ export async function createPlutonSession(
     const conversationSession: PlutonConversationSession = {
       piSessionFilePath: piSessionFilePath,
       cwd,
+      runtime: 'pi',
     };
 
     const plutonSession: PlutonSession = {
@@ -147,7 +154,16 @@ export async function deletePlutonSession(id: string): Promise<void> {
     throw new Error(`Pluton session not found: ${id}`);
   }
 
+  const copilotSessionIds = session.sessions.flatMap((conversation) =>
+    conversation.runtime === 'copilot' && conversation.copilotSessionId
+      ? [conversation.copilotSessionId]
+      : [],
+  );
+
   await removeAgentRuntime(id);
+  for (const copilotSessionId of copilotSessionIds) {
+    await deleteCopilotSession(copilotSessionId);
+  }
   await removePlutonSession(id);
 }
 
@@ -192,6 +208,7 @@ export async function createPlutonConversation(
       cwd: options.cwd,
       piSessionFilePath: newPiSessionFile,
       parentSessionId: existingPiSessionPath,
+      runtime: 'pi',
     };
 
     const updatedPlutonSession: PlutonSession = {
@@ -254,6 +271,9 @@ export async function restorePlutonSession(
   }
 
   try {
+    if (fetchCopilotRuntime(plutonSessionId)) {
+      return plutonSession;
+    }
     fetchAgentRuntime(plutonSessionId);
     return plutonSession;
   } catch {
@@ -271,6 +291,22 @@ export async function restorePlutonSession(
     );
   }
 
+  if (activeConversation.runtime === 'copilot') {
+    if (!activeConversation.copilotSessionId) {
+      throw new Error('Copilot session ID is missing');
+    }
+
+    const copilotRuntime = await resumeCopilotRuntime(
+      activeConversation.cwd,
+      activeConversation.copilotSessionId,
+      activeConversation.modelId,
+      activeConversation.fusionTier,
+      activeConversation.toolNames,
+    );
+    registerCopilotRuntime(plutonSessionId, copilotRuntime);
+    return plutonSession;
+  }
+
   const agentRuntime = await createAgentSessionRuntime(runtimeFactory, {
     cwd: activeConversation.cwd,
     agentDir: PLUTON_PATH,
@@ -284,4 +320,31 @@ export async function restorePlutonSession(
     await agentRuntime.dispose();
     throw error;
   }
+}
+
+/**
+ * Update active conversation runtime metadata
+ */
+export async function updateConversationRuntime(
+  plutonSessionId: string,
+  updates: Partial<PlutonConversationSession>,
+): Promise<void> {
+  const plutonSession = await loadPlutonSession(plutonSessionId);
+  if (!plutonSession) {
+    throw new Error(`Pluton session not found: ${plutonSessionId}`);
+  }
+
+  const activeConversation = plutonSession.sessions.find(
+    (session) =>
+      session.piSessionFilePath === plutonSession.activeConversationSessionId,
+  );
+  if (!activeConversation) {
+    throw new Error(
+      `Active conversation not found for pluton session: ${plutonSessionId}`,
+    );
+  }
+
+  Object.assign(activeConversation, updates);
+  plutonSession.updatedAt = Date.now();
+  await savePlutonSession(plutonSession);
 }

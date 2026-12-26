@@ -1,7 +1,11 @@
 import { fetchModelRuntime } from '../runtime/api';
+import { PLUTON_AUTH_PATH } from '../runtime/constants';
+import { readFile } from 'node:fs/promises';
 import { ALLOWED_PROVIDERS } from './constants';
 import {
   PlutonAuthInteraction,
+  PlutonAuthCallbacks,
+  PlutonAuthLoginOptions,
   PlutonAuthOperationOptions,
   PlutonAuthType,
   PlutonCredential,
@@ -30,6 +34,82 @@ export async function login(
 ): Promise<PlutonCredential> {
   const modelRuntime = fetchModelRuntime();
   return modelRuntime.login(providerId, type, interaction, options);
+}
+
+/**
+ * Retrieve a stored OAuth refresh token for a provider
+ *
+ * @param providerId id of the provider
+ * @returns stored OAuth refresh token
+ */
+export async function getOAuthRefreshToken(
+  providerId: PlutonProviderId,
+): Promise<string> {
+  let authFile: string;
+
+  try {
+    authFile = await readFile(PLUTON_AUTH_PATH, 'utf8');
+  } catch (cause) {
+    throw new Error(`Unable to read provider credentials: ${providerId}`, {
+      cause,
+    });
+  }
+
+  let auth: Record<string, unknown>;
+  try {
+    auth = JSON.parse(authFile) as Record<string, unknown>;
+  } catch (cause) {
+    throw new Error(`Invalid provider credentials: ${providerId}`, {
+      cause,
+    });
+  }
+
+  const credential = auth[providerId];
+  if (
+    !credential ||
+    typeof credential !== 'object' ||
+    !('type' in credential) ||
+    credential.type !== 'oauth' ||
+    !('refresh' in credential) ||
+    typeof credential.refresh !== 'string'
+  ) {
+    throw new Error(`OAuth credential not found: ${providerId}`);
+  }
+
+  return credential.refresh;
+}
+
+/**
+ * Login a provider with UI callbacks for prompts and auth events
+ *
+ * @param provider provider to authenticate
+ * @param type oauth or api_key
+ * @param callbacks UI callbacks for prompts and auth events
+ * @param options login options and optional cancellation signal
+ */
+export async function loginProvider(
+  provider: PlutonProvider,
+  type: PlutonAuthType,
+  callbacks: PlutonAuthCallbacks,
+  options?: PlutonAuthLoginOptions,
+): Promise<PlutonCredential> {
+  if (!ALLOWED_PROVIDERS.includes(provider.id as PlutonProviderId)) {
+    throw new Error(`Unsupported provider: ${provider.id}`);
+  }
+
+  const { signal, ...loginOptions } = options ?? {};
+  const interaction: PlutonAuthInteraction = {
+    signal,
+    prompt: callbacks.prompt,
+    notify: callbacks.notify,
+  };
+
+  return login(
+    provider.id as PlutonProviderId,
+    type,
+    interaction,
+    loginOptions,
+  );
 }
 
 /**

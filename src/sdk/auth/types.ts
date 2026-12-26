@@ -2,7 +2,9 @@ import {
   Model,
   Api,
   AuthInteraction,
+  AuthEvent,
   AuthOperationOptions,
+  AuthPrompt,
   AuthType,
   Credential,
   LoginOptions,
@@ -16,6 +18,29 @@ export type PlutonAuthType = AuthType;
 
 /** pi's auth interaction alias */
 export type PlutonAuthInteraction = AuthInteraction;
+
+/** pi's auth prompt alias */
+export type PlutonAuthPrompt = AuthPrompt;
+
+/** pi's auth event alias */
+export type PlutonAuthEvent = AuthEvent;
+
+/** pi's device-code event alias (github-copilot for now) */
+export type PlutonDeviceCodeEvent = Extract<
+  PlutonAuthEvent,
+  { type: 'device_code' }
+>;
+
+/** callbacks used by a UI to handle auth prompts and events */
+export type PlutonAuthCallbacks = {
+  prompt: (prompt: PlutonAuthPrompt) => Promise<string>;
+  notify: (event: PlutonAuthEvent) => void;
+};
+
+/** login options plus the signal used to cancel the auth operation */
+export type PlutonAuthLoginOptions = PlutonLoginOptions & {
+  signal?: AbortSignal;
+};
 
 /** pi's auth status alias */
 export type PlutonAuthStatus = ReturnType<

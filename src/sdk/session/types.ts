@@ -1,4 +1,6 @@
 import { ThinkingLevel } from '@earendil-works/pi-ai';
+import type { PlutonCopilotFusionTierId } from '../copilot/types';
+import type { PlutonProviderId } from '../auth/types';
 
 /** Custom defined as not exported from @earendil-works/pi-coding-agent */
 export type SessionListProgress = (loaded: number, total: number) => void;
@@ -23,6 +25,12 @@ export interface PlutonConversationSession {
   cwd: string;
   piSessionFilePath: string;
   parentSessionId?: string;
+  runtime?: 'pi' | 'copilot';
+  copilotSessionId?: string;
+  provider?: PlutonProviderId;
+  modelId?: string;
+  fusionTier?: PlutonCopilotFusionTierId;
+  toolNames?: readonly string[];
 }
 
 /** Pluton wrapper around Pi's session config */

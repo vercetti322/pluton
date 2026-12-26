@@ -1,5 +1,18 @@
 import { PlutonProviderId } from '../auth/types';
-import { fetchAgentRuntime, fetchModelRuntime } from '../runtime/api';
+import type { AgentSession } from '@earendil-works/pi-coding-agent';
+import {
+  fetchAgentRuntime,
+  fetchCopilotRuntime,
+  fetchModelRuntime,
+  fetchSessionRuntime,
+  isCopilotRuntime,
+  removeCopilotRuntime,
+  replaceCopilotRuntime,
+} from '../runtime/api';
+import { createCopilotRuntime } from '../copilot/api';
+import { updateConversationRuntime } from '../session/api';
+import type { PlutonCopilotSessionEvent } from '../copilot/types';
+import type { PlutonCopilotFusionTierId } from '../copilot/types';
 import { PlutonThinkingLevel } from '../settings/types';
 import {
   PlutonCompactionResult,
@@ -22,7 +35,11 @@ export async function prompt(
   text: string,
   options?: PlutonPromptOptions,
 ): Promise<void> {
-  const runtime = fetchAgentRuntime(plutonSessionId);
+  const runtime = fetchSessionRuntime(plutonSessionId);
+  if (isCopilotRuntime(runtime)) {
+    await runtime.session.prompt(text);
+    return;
+  }
   // the runtime forks whenever cwd changes in a
   // pluton session so the old conversation is included
   await runtime.session.prompt(text, options);
@@ -34,7 +51,11 @@ export async function prompt(
  * @param plutonSessionId unique UUID for pluton session
  */
 export async function abort(plutonSessionId: string): Promise<void> {
-  const runtime = fetchAgentRuntime(plutonSessionId);
+  const runtime = fetchSessionRuntime(plutonSessionId);
+  if (isCopilotRuntime(runtime)) {
+    await runtime.session.abort();
+    return;
+  }
   await runtime.session.abort();
 }
 
@@ -44,7 +65,11 @@ export async function abort(plutonSessionId: string): Promise<void> {
  * @param plutonSessionId unique UUID for pluton session
  */
 export async function waitForIdle(plutonSessionId: string): Promise<void> {
-  const runtime = fetchAgentRuntime(plutonSessionId);
+  const runtime = fetchSessionRuntime(plutonSessionId);
+  if (isCopilotRuntime(runtime)) {
+    await runtime.session.waitForIdle();
+    return;
+  }
   await runtime.session.waitForIdle();
 }
 
@@ -55,7 +80,10 @@ export async function waitForIdle(plutonSessionId: string): Promise<void> {
  * @returns list of messages
  */
 export function getMessages(plutonSessionId: string): PlutonMessage[] {
-  const runtime = fetchAgentRuntime(plutonSessionId);
+  const runtime = fetchSessionRuntime(plutonSessionId);
+  if (isCopilotRuntime(runtime)) {
+    return runtime.session.getMessages();
+  }
   return runtime.session.messages;
 }
 
@@ -70,7 +98,10 @@ export async function compact(
   plutonSessionId: string,
   customInstructions?: string,
 ): Promise<PlutonCompactionResult> {
-  const runtime = fetchAgentRuntime(plutonSessionId);
+  const runtime = fetchSessionRuntime(plutonSessionId);
+  if (isCopilotRuntime(runtime)) {
+    return runtime.session.compact();
+  }
   return await runtime.session.compact(customInstructions);
 }
 
@@ -86,6 +117,12 @@ export async function setModel(
   providerId: PlutonProviderId,
   modelId: string,
 ): Promise<void> {
+  if (providerId === 'github-copilot') {
+    await setCopilotModel(plutonSessionId, modelId);
+    return;
+  }
+
+  await removeCopilotRuntime(plutonSessionId);
   const modelRuntime = fetchModelRuntime();
   const model = modelRuntime.getModel(providerId, modelId);
 
@@ -96,6 +133,52 @@ export async function setModel(
   const agentRuntime = fetchAgentRuntime(plutonSessionId);
   // deliberately did not set mutation options
   await agentRuntime.session.setModel(model);
+  await updateConversationRuntime(plutonSessionId, {
+    runtime: 'pi',
+    provider: providerId,
+    modelId,
+  });
+}
+
+/**
+ * Set a GitHub Copilot model or Fusion tier in a Pluton session
+ */
+export async function setCopilotModel(
+  plutonSessionId: string,
+  modelId: string,
+  fusionTier?: PlutonCopilotFusionTierId,
+): Promise<void> {
+  const existingCopilotRuntime = fetchCopilotRuntime(plutonSessionId);
+  if (existingCopilotRuntime) {
+    await existingCopilotRuntime.session.setModel(modelId, fusionTier);
+    await updateConversationRuntime(plutonSessionId, {
+      runtime: 'copilot',
+      copilotSessionId: existingCopilotRuntime.sessionId,
+      provider: 'github-copilot',
+      modelId,
+      fusionTier,
+      toolNames: existingCopilotRuntime.toolNames,
+    });
+    return;
+  }
+
+  const piRuntime = fetchAgentRuntime(plutonSessionId);
+  const toolNames = piRuntime.session.getActiveToolNames();
+  const copilotRuntime = await createCopilotRuntime(
+    piRuntime.cwd,
+    modelId,
+    fusionTier,
+    toolNames,
+  );
+  await replaceCopilotRuntime(plutonSessionId, copilotRuntime);
+  await updateConversationRuntime(plutonSessionId, {
+    runtime: 'copilot',
+    copilotSessionId: copilotRuntime.sessionId,
+    provider: 'github-copilot',
+    modelId,
+    fusionTier,
+    toolNames,
+  });
 }
 
 /**
@@ -108,6 +191,11 @@ export function setThinkingLevel(
   plutonSessionId: string,
   level: PlutonThinkingLevel,
 ): void {
+  if (fetchCopilotRuntime(plutonSessionId)) {
+    throw new Error(
+      'Thinking levels are not supported by Copilot SDK sessions',
+    );
+  }
   const runtime = fetchAgentRuntime(plutonSessionId);
   runtime.session.setThinkingLevel(level);
 }
@@ -121,6 +209,9 @@ export function setThinkingLevel(
 export function getAvailableThinkingLevels(
   plutonSessionId: string,
 ): PlutonThinkingLevel[] {
+  if (fetchCopilotRuntime(plutonSessionId)) {
+    return [];
+  }
   const runtime = fetchAgentRuntime(plutonSessionId);
   return runtime.session.getAvailableThinkingLevels();
 }
@@ -132,6 +223,9 @@ export function getAvailableThinkingLevels(
  * @returns true/false
  */
 export function supportsThinking(plutonSessionId: string): boolean {
+  if (fetchCopilotRuntime(plutonSessionId)) {
+    return false;
+  }
   const runtime = fetchAgentRuntime(plutonSessionId);
   return runtime.session.supportsThinking();
 }
@@ -145,7 +239,12 @@ export function supportsThinking(plutonSessionId: string): boolean {
 export function getCurrentModel(
   plutonSessionId: string,
 ): PlutonCurrentModel | undefined {
-  const agentSession = fetchAgentRuntime(plutonSessionId).session;
+  const runtime = fetchSessionRuntime(plutonSessionId);
+  if (isCopilotRuntime(runtime)) {
+    return runtime.session.getCurrentModel();
+  }
+
+  const agentSession = runtime.session;
   const model = agentSession.model;
 
   if (!model) return undefined;
@@ -163,7 +262,10 @@ export function getCurrentModel(
  * @returns list of pi's tools
  */
 export function getAllTools(plutonSessionId: string): PlutonToolInfo[] {
-  const runtime = fetchAgentRuntime(plutonSessionId);
+  const runtime = fetchSessionRuntime(plutonSessionId);
+  if (isCopilotRuntime(runtime)) {
+    return runtime.session.getAllTools();
+  }
   return runtime.session.getAllTools();
 }
 
@@ -178,8 +280,15 @@ export function subscribe(
   plutonSessionId: string,
   listener: PlutonEventListener,
 ): () => void {
-  const runtime = fetchAgentRuntime(plutonSessionId);
-  return runtime.session.subscribe(listener);
+  const runtime = fetchSessionRuntime(plutonSessionId);
+  if (isCopilotRuntime(runtime)) {
+    return runtime.session.subscribe(
+      listener as (event: PlutonCopilotSessionEvent) => void,
+    );
+  }
+  return runtime.session.subscribe(
+    listener as Parameters<AgentSession['subscribe']>[0],
+  );
 }
 
 /**
@@ -189,6 +298,11 @@ export function subscribe(
  * @returns prompts with diagnostics on error (if any)
  */
 export function getPromptTemplates(plutonSessionId: string) {
+  if (fetchCopilotRuntime(plutonSessionId)) {
+    throw new Error(
+      'Prompt templates are not supported by Copilot SDK sessions',
+    );
+  }
   const runtime = fetchAgentRuntime(plutonSessionId);
   return runtime.services.resourceLoader.getPrompts();
 }
@@ -200,6 +314,9 @@ export function getPromptTemplates(plutonSessionId: string) {
  * @returns skills with diagnostics on error (if any)
  */
 export function getSkills(plutonSessionId: string) {
+  if (fetchCopilotRuntime(plutonSessionId)) {
+    throw new Error('Skills are not supported by Copilot SDK sessions');
+  }
   const runtime = fetchAgentRuntime(plutonSessionId);
   return runtime.services.resourceLoader.getSkills();
 }
@@ -212,6 +329,11 @@ export function getSkills(plutonSessionId: string) {
  * @returns specific prompt (if found)
  */
 export function getPromptTemplate(plutonSessionId: string, name: string) {
+  if (fetchCopilotRuntime(plutonSessionId)) {
+    throw new Error(
+      'Prompt templates are not supported by Copilot SDK sessions',
+    );
+  }
   const runtime = fetchAgentRuntime(plutonSessionId);
   const { prompts } = runtime.services.resourceLoader.getPrompts();
   return prompts.find((prompt) => prompt.name === name);
