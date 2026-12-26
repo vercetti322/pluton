@@ -6,7 +6,7 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "jsxImportSource": "@opentui/react",
-    "types": ["node"],
+    "types": ["bun"],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true
