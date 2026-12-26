@@ -23,6 +23,7 @@
   "dependencies": {
     "@earendil-works/pi-ai": "^1.10.0",
     "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@microsoft/copilot-sdk": "2.0.16",
     "@opentui/core": "^0.9.17",
     "@opentui/react": "^0.9.17",
     "react": "^19.3.1"

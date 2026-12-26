@@ -7,5 +7,6 @@ export const THEME = {
     accent: '#5CF2C0',
     foreground: '#E3E5EA',
     mutedForeground: '#747986',
+    error: '#F87171',
   },
 } as const;

@@ -4,16 +4,28 @@ import { useProviderPicker } from '../../hooks/useProviderPicker';
 import { InfoPanel } from './components/InfoPanel';
 import { KeyHints } from './components/KeyHints';
 import PlutonLogo from '../../common/Logo';
+import { ProviderAuthFlow } from './components/ProviderAuthFlow';
 import { ProviderList } from './components/ProviderList';
 import { ProviderSearch } from './components/ProviderSearch';
+import { useState } from 'react';
 
 interface StartPageProps {
   providers: PlutonProvider[];
+  onProviderConfigured: () => void;
 }
 
-export function StartPage({ providers }: Readonly<StartPageProps>) {
-  const { filter, filteredProviders, selectedIndex } =
-    useProviderPicker(providers);
+export function StartPage({
+  providers,
+  onProviderConfigured,
+}: Readonly<StartPageProps>) {
+  const [selectedProvider, setSelectedProvider] = useState<PlutonProvider>();
+  const { filter, filteredProviders, selectedIndex } = useProviderPicker(
+    providers,
+    setSelectedProvider,
+    () => setSelectedProvider(undefined),
+    selectedProvider,
+  );
+
   return (
     <box width="100%" height="100%" flexDirection="column" padding={2} gap={1}>
       {/* logo */}
@@ -23,20 +35,31 @@ export function StartPage({ providers }: Readonly<StartPageProps>) {
         alignItems="flex-start"
         gap={4}
         paddingTop={3}
-        marginBottom={2}
+        marginBottom={4}
         flexShrink={0}
       >
         <PlutonLogo />
       </box>
 
       <text fg={THEME.colors.primary} paddingLeft={2}>
-        Welcome! To start, log into your AI provider.
+        {selectedProvider
+          ? `Log into ${selectedProvider.name}`
+          : 'Welcome! To start, log into your AI provider.'}
       </text>
-      <ProviderSearch filter={filter} />
-      <ProviderList
-        providers={filteredProviders}
-        selectedIndex={selectedIndex}
-      />
+      {selectedProvider ? (
+        <ProviderAuthFlow
+          provider={selectedProvider}
+          onConfigured={onProviderConfigured}
+        />
+      ) : (
+        <>
+          <ProviderSearch filter={filter} />
+          <ProviderList
+            providers={filteredProviders}
+            selectedIndex={selectedIndex}
+          />
+        </>
+      )}
 
       <box
         position="absolute"
@@ -47,15 +70,21 @@ export function StartPage({ providers }: Readonly<StartPageProps>) {
         boxSizing="border-box"
         marginBottom={2}
         paddingTop={1}
-        paddingLeft={2}
-        paddingRight={2}
+        paddingLeft={4}
+        paddingRight={4}
         flexDirection="row"
         flexWrap="no-wrap"
         justifyContent="space-between"
         columnGap={3}
         flexShrink={0}
       >
-        <KeyHints />
+        <KeyHints
+          hints={
+            selectedProvider
+              ? ['← go back']
+              : ['enter confirm', '↑/↓ choose', 'type to filter']
+          }
+        />
         <InfoPanel />
       </box>
     </box>

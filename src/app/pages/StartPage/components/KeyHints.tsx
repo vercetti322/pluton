@@ -1,10 +1,14 @@
 import { THEME } from '../../../../theme';
 
-export function KeyHints() {
+type KeyHintsProps = {
+  hints: readonly string[];
+};
+
+export function KeyHints({ hints }: Readonly<KeyHintsProps>) {
   return (
     <box flexShrink={0}>
       <text fg={THEME.colors.mutedForeground}>
-        enter confirm · ↑/↓ choose · type to filter
+        {hints.join(' · ')}
       </text>
     </box>
   );
