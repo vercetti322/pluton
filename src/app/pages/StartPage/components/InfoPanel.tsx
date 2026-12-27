@@ -14,7 +14,7 @@ function getCwd(max = 26): string {
   return cwd;
 }
 
-function getBranch(): string {
+function getBranch(): string | null {
   try {
     const branch =
       execFileSync('git', ['branch', '--show-current'], {
@@ -24,7 +24,7 @@ function getBranch(): string {
 
     return branch.length > 20 ? `${branch.slice(0, 17)}...` : branch;
   } catch {
-    return 'none';
+    return null;
   }
 }
 
@@ -39,7 +39,9 @@ export function InfoPanel() {
   return (
     <box flexDirection="row" flexShrink={0}>
       <text fg={THEME.colors.foreground}>{cwd.value}</text>
-      <text fg={THEME.colors.accent}> git:{branch.value}</text>
+      {branch.value && (
+        <text fg={THEME.colors.accent}> git:{branch.value}</text>
+      )}
     </box>
   );
 }
