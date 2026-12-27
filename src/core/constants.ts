@@ -1,6 +1,14 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { PlutonHarness } from './types';
 
+/** supported harnesses */
+export const SUPPORTED_HARNESSES: PlutonHarness[] = [
+  { id: 'github-copilot', name: 'GitHub Copilot' },
+  { id: 'openai-codex', name: 'OpenAI Codex' },
+  { id: 'opencode', name: 'Opencode' },
+  { id: 'claude-code', name: 'Claude Code' },
+];
 /** .pluton -> metadata directory */
 export const PLUTON = '.pluton';
 

@@ -1,5 +1,14 @@
 /** pluton's supported agent harneses */
-export type PlutonHarness = 'pi' | 'github-copilot' | 'claude-code';
+export type PlutonHarness = {
+  id: PlutonHarnessId;
+  name: string;
+};
+
+export type PlutonHarnessId =
+  | 'github-copilot'
+  | 'openai-codex'
+  | 'opencode'
+  | 'claude-code';
 
 export interface PlutonSession {
   id: string;

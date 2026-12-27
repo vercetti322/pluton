@@ -1,10 +1,11 @@
 import { useTerminalDimensions } from '@opentui/react';
 import { ChatPage } from './pages/ChatPage';
 import { ResizePage } from './pages/ResizePage';
+import { PlutonHarnessId } from '../core/types';
 import { StartPage } from './pages/StartPage';
-import { getAuthStatus, getProviders } from '../sdk/auth/api';
-import { ALLOWED_PROVIDERS } from '../sdk/auth/constants';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useEffect } from 'react';
+import { getAllAuthStatuses } from '../core/api';
+import { SUPPORTED_HARNESSES } from '../core/constants';
 
 const MIN_WIDTH = 60;
 const WIDE_WIDTH = 95; // keep in sync with StartPage
@@ -12,13 +13,22 @@ const WIDE_WIDTH = 95; // keep in sync with StartPage
 export function App() {
   const { width, height } = useTerminalDimensions();
   const minHeight = width >= WIDE_WIDTH ? 27 : 33;
-  const [hasConfiguredProvider, setHasConfiguredProvider] = useState(() =>
-    ALLOWED_PROVIDERS.some(
-      (providerId) => getAuthStatus(providerId).configured,
-    ),
-  );
-  const handleProviderConfigured = useCallback(
-    () => setHasConfiguredProvider(true),
+
+  const [authStatuses, setAuthStatuses] = useState<
+    Partial<Record<PlutonHarnessId, boolean>>
+  >({});
+
+  useEffect(() => {
+    void getAllAuthStatuses().then(setAuthStatuses);
+  }, []);
+
+  const hasConfiguredHarness = Object.values(authStatuses).some(Boolean);
+  const handleHarnessConfigured = useCallback(
+    () =>
+      setAuthStatuses((prev) => ({
+        ...prev,
+        // Update the configured harness here if its ID is available.
+      })),
     [],
   );
 
@@ -33,14 +43,14 @@ export function App() {
     );
   }
 
-  if (hasConfiguredProvider) {
+  if (hasConfiguredHarness) {
     return <ChatPage />;
   }
 
   return (
     <StartPage
-      providers={getProviders()}
-      onProviderConfigured={handleProviderConfigured}
+      harnessList={SUPPORTED_HARNESSES}
+      onHarnessConfigured={handleHarnessConfigured}
     />
   );
 }

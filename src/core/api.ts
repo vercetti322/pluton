@@ -5,8 +5,11 @@ import type {
   PlutonSession,
   CreatePlutonSessionInput,
   UpdatePlutonSessionInput,
+  PlutonHarnessId,
 } from './types';
-import { PLUTON_SESSION_PATH } from './constants';
+import { PLUTON_SESSION_PATH, SUPPORTED_HARNESSES } from './constants';
+import { getCopilotAccounts } from '../adapters/copilot/auth';
+import { fetchCopilotClient } from '../adapters/copilot/runtime';
 
 /**
  * Create a new Pluton session in current cwd.
@@ -135,6 +138,24 @@ export async function setActiveSession(id: string): Promise<void> {
 
   // update the time stamp of active
   session.activeAt = Date.now();
+}
+
+export async function getAllAuthStatuses(): Promise<
+  Record<PlutonHarnessId, boolean>
+> {
+  const statuses = await Promise.all(
+    SUPPORTED_HARNESSES.map(async (harness) => {
+      if (harness.id === 'github-copilot') {
+        const client = await fetchCopilotClient();
+        const accounts = await getCopilotAccounts(client);
+        return [harness.id, accounts.length > 0] as const;
+      } else {
+        return [harness.id, false] as const;
+      }
+    }),
+  );
+
+  return Object.fromEntries(statuses) as Record<PlutonHarnessId, boolean>;
 }
 
 /**

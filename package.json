@@ -1,6 +1,6 @@
 {
   "name": "@vercetti322/pluton",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "A TUI Agent Harness",
   "license": "UNLICENSED",
   "publishConfig": {
@@ -25,8 +25,6 @@
     "pluton": "src/index.tsx"
   },
   "dependencies": {
-    "@earendil-works/pi-ai": "^1.10.0",
-    "@earendil-works/pi-coding-agent": "^1.10.0",
     "@microsoft/copilot-sdk": "2.0.16",
     "@opentui/core": "^0.9.17",
     "@opentui/react": "^0.9.17",

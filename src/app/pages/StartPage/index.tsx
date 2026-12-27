@@ -1,29 +1,29 @@
-import type { PlutonProvider } from '../../../sdk/auth/types';
 import { THEME } from '../../../theme';
-import { useProviderPicker } from '../../hooks/useProviderPicker';
+import { useHarnessPicker } from '../../hooks/useHarnessPicker';
 import { InfoPanel } from './components/InfoPanel';
 import { KeyHints } from './components/KeyHints';
 import PlutonLogo from '../../common/Logo';
-import { ProviderAuthFlow } from './components/ProviderAuthFlow';
-import { ProviderList } from './components/ProviderList';
-import { ProviderSearch } from './components/ProviderSearch';
+import { HarnessAuthFlow } from './components/HarnessAuthFlow';
+import { HarnessList } from './components/HarnessList';
+import { ProviderSearch } from './components/HarnessSearch';
 import { useState } from 'react';
+import { PlutonHarness } from '../../../core/types';
 
 interface StartPageProps {
-  providers: PlutonProvider[];
-  onProviderConfigured: () => void;
+  harnessList: readonly PlutonHarness[];
+  onHarnessConfigured: () => void;
 }
 
 export function StartPage({
-  providers,
-  onProviderConfigured,
+  harnessList,
+  onHarnessConfigured,
 }: Readonly<StartPageProps>) {
-  const [selectedProvider, setSelectedProvider] = useState<PlutonProvider>();
-  const { filter, filteredProviders, selectedIndex } = useProviderPicker(
-    providers,
-    setSelectedProvider,
-    () => setSelectedProvider(undefined),
-    selectedProvider,
+  const [selectedHarness, setSelectedHarness] = useState<PlutonHarness>();
+  const { filter, filteredHarnessList, selectedIndex } = useHarnessPicker(
+    harnessList,
+    setSelectedHarness,
+    () => setSelectedHarness(undefined),
+    selectedHarness,
   );
 
   return (
@@ -41,25 +41,25 @@ export function StartPage({
         <PlutonLogo />
       </box>
 
-      {selectedProvider ? (
+      {selectedHarness ? (
         <box width="45%" flexDirection="column" gap={1} alignSelf="center">
           <text paddingLeft={2} fg={THEME.colors.primary}>
-            Log into {selectedProvider.name}
+            Log into {selectedHarness.name}
           </text>
 
-          <ProviderAuthFlow
-            provider={selectedProvider}
-            onConfigured={onProviderConfigured}
+          <HarnessAuthFlow
+            provider={selectedHarness}
+            onConfigured={onHarnessConfigured}
           />
         </box>
       ) : (
         <box width="45%" flexDirection="column" gap={1} alignSelf="center">
           <text fg={THEME.colors.primary}>
-            Welcome! To start, log into your AI provider.
+            Welcome! To start, log into your AI harness.
           </text>
           <ProviderSearch filter={filter} />
-          <ProviderList
-            providers={filteredProviders}
+          <HarnessList
+            harnessList={filteredHarnessList}
             selectedIndex={selectedIndex}
           />
         </box>
@@ -84,7 +84,7 @@ export function StartPage({
       >
         <KeyHints
           hints={
-            selectedProvider
+            selectedHarness
               ? ['← go back']
               : ['enter confirm', '↑/↓ choose', 'type to filter']
           }

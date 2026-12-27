@@ -1,25 +1,25 @@
 import { useState } from 'react';
 import { useKeyboard, useRenderer } from '@opentui/react';
-import { PlutonProvider } from '../../sdk/auth/types';
+import { PlutonHarness } from '../../core/types';
 
-export function useProviderPicker(
-  providers: PlutonProvider[],
-  onProviderSelected: (provider: PlutonProvider) => void,
-  onProviderDeselected: () => void,
-  selectedProvider: PlutonProvider | undefined,
+export function useHarnessPicker(
+  harnessList: readonly PlutonHarness[],
+  onHarnessSelected: (provider: PlutonHarness) => void,
+  onHarnessDeselected: () => void,
+  selectedHarness: PlutonHarness | undefined,
 ) {
   const renderer = useRenderer();
   const [filter, setFilter] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
 
-  const filteredProviders = providers.filter((provider) =>
-    provider.name.toLowerCase().includes(filter.toLowerCase()),
+  const filteredHarnessList = harnessList.filter((harness) =>
+    harness.name.toLowerCase().includes(filter.toLowerCase()),
   );
 
   const handleEnter = () => {
-    const provider = filteredProviders[selectedIndex];
+    const provider = filteredHarnessList[selectedIndex];
     if (!provider) return;
-    onProviderSelected(provider);
+    onHarnessSelected(provider);
   };
 
   useKeyboard((key) => {
@@ -35,8 +35,8 @@ export function useProviderPicker(
 
       case 'down':
         setSelectedIndex((index) =>
-          filteredProviders.length > 0
-            ? (index + 1) % filteredProviders.length
+          filteredHarnessList.length > 0
+            ? (index + 1) % filteredHarnessList.length
             : 0,
         );
         break;
@@ -47,8 +47,8 @@ export function useProviderPicker(
         break;
 
       case 'left':
-        if (selectedProvider) {
-          onProviderDeselected();
+        if (selectedHarness) {
+          onHarnessDeselected();
         }
         break;
 
@@ -71,5 +71,5 @@ export function useProviderPicker(
     }
   });
 
-  return { filter, filteredProviders, selectedIndex };
+  return { filter, filteredHarnessList, selectedIndex };
 }

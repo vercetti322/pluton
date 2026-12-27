@@ -2,8 +2,8 @@
 import { createCliRenderer } from '@opentui/core';
 import { createRoot } from '@opentui/react';
 import { App } from './app/App';
-import { initModelRuntime } from './sdk/runtime/api';
 import { THEME } from './theme';
+import { fetchCopilotClient } from './adapters/copilot/runtime';
 
 // Handle CLI arguments before starting the application
 if (process.argv.includes('--version') || process.argv.includes('-v')) {
@@ -15,7 +15,8 @@ if (process.argv.includes('--version') || process.argv.includes('-v')) {
   process.exit(0);
 }
 
-await initModelRuntime();
+let copilotClient = await fetchCopilotClient();
+
 const renderer = await createCliRenderer({
   exitOnCtrlC: false,
   backgroundColor: THEME.colors.background,

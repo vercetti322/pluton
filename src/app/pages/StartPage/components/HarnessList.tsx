@@ -1,9 +1,9 @@
-import type { PlutonProvider } from '../../../../sdk/auth/types';
 import { THEME } from '../../../../theme';
 import { useEffect, useRef } from 'react';
 import type { ScrollBoxRenderable } from '@opentui/core';
+import { PlutonHarness } from '../../../../core/types';
 
-function ProviderRow({
+function HarnessRow({
   name,
   selected,
 }: Readonly<{ name: string; selected: boolean }>) {
@@ -23,20 +23,20 @@ function ProviderRow({
   );
 }
 
-type ProviderListProps = {
-  providers: PlutonProvider[];
+type HarnessListProps = {
+  harnessList: readonly PlutonHarness[];
   selectedIndex: number;
 };
 
-export function ProviderList({
-  providers,
+export function HarnessList({
+  harnessList,
   selectedIndex,
-}: Readonly<ProviderListProps>) {
+}: Readonly<HarnessListProps>) {
   const scrollRef = useRef<ScrollBoxRenderable>(null);
 
   useEffect(() => {
     scrollRef.current?.scrollChildIntoView(`provider-${selectedIndex}`);
-  }, [selectedIndex, providers.length]);
+  }, [selectedIndex, harnessList.length]);
 
   return (
     <scrollbox
@@ -48,12 +48,9 @@ export function ProviderList({
         visible: false,
       }}
     >
-      {providers.map((provider, index) => (
-        <box key={provider.id} id={`provider-${index}`}>
-          <ProviderRow
-            name={provider.name}
-            selected={index === selectedIndex}
-          />
+      {harnessList.map((harness, index) => (
+        <box key={harness.id} id={`provider-${index}`}>
+          <HarnessRow name={harness.name} selected={index === selectedIndex} />
         </box>
       ))}
     </scrollbox>
