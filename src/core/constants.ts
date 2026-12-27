@@ -10,14 +10,11 @@ export const CONFIG_PATH = join(homedir(), PLUTON, 'config.json');
 /** ~/.pluton/sessions/.. (pluton sessions) */
 export const PLUTON_SESSION_PATH = join(homedir(), PLUTON, 'sessions');
 
-/** ~/.pluton/pi/sessions/.. (pi sessions) */
-export const PI_SESSION_PATH = join(PLUTON_SESSION_PATH, 'pi');
-
 /** ~/.pluton (base agent) */
-export const PLUTON_PATH = join(homedir(), PLUTON);
+export const PLUTON_HOME = join(homedir(), PLUTON);
 
-/** ~/.pluton/auth.json (store model credentials) */
-export const PLUTON_AUTH_PATH = join(PLUTON_PATH, 'auth.json');
+/** ~/.pluton/pi (base pi adapter path) */
+export const PI_HOME = join(PLUTON_HOME, 'pi');
 
-/** ~/.pluton/models.json (store model credentials) */
-export const PLUTON_MODELS_PATH = join(PLUTON_PATH, 'models.json');
+/** ~/.pluton/github-copilot (base pi adapter path) */
+export const COPILOT_HOME = join(PLUTON_HOME, 'copilot');
