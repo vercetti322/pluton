@@ -2,6 +2,7 @@ import type { CopilotSession, SessionEvent } from '@microsoft/copilot-sdk';
 import type {
   PlutonCopilotFusionTierId,
   PlutonCopilotMessage,
+  PlutonCopilotPromptOptions,
   PlutonCopilotThinkingLevel,
   PlutonCopilotToolMetadata,
 } from './types';
@@ -19,9 +20,18 @@ export class PlutonCopilotSessionAdapter {
     private thinkingLevel?: PlutonCopilotThinkingLevel,
   ) {}
 
-  async prompt(text: string): Promise<void> {
+  /**
+   * Prompt the copilot runtime for a response with options
+   * for attaching image, referencing files, etc.
+   *
+   * @param options text prompt and optional attachments
+   */
+  async prompt(options: PlutonCopilotPromptOptions): Promise<void> {
     const turn = this.sdkSession
-      .sendAndWait({ prompt: text })
+      .sendAndWait({
+        prompt: options.prompt,
+        attachments: options.attachments,
+      })
       .then(() => undefined);
 
     this.pendingTurn = turn;
@@ -35,6 +45,9 @@ export class PlutonCopilotSessionAdapter {
     }
   }
 
+  /**
+   * Abort the existing copilot turn
+   */
   async abort(): Promise<void> {
     await this.sdkSession.abort();
   }
@@ -43,6 +56,12 @@ export class PlutonCopilotSessionAdapter {
     await this.pendingTurn;
   }
 
+  /**
+   * Retrieve list of user/assistant messages 
+   * in a copilot session
+   * 
+   * @returns list of copilot messages
+   */
   async getMessages(): Promise<PlutonCopilotMessage[]> {
     const events = await this.sdkSession.getEvents();
 
@@ -81,23 +100,21 @@ export class PlutonCopilotSessionAdapter {
     return this.sdkSession.on(listener);
   }
 
-  async setModel(
-    modelId: string,
-    fusionTier?: PlutonCopilotFusionTierId,
-  ): Promise<void> {
+  async setModel(modelId: string): Promise<void> {
     const previousModel = this.modelId;
-    const previousTier = this.fusionTier;
-
     this.modelId = modelId;
-    this.fusionTier = fusionTier;
 
     try {
       await this.applyModelSettings();
     } catch (error) {
       this.modelId = previousModel;
-      this.fusionTier = previousTier;
       throw error;
     }
+  }
+
+  async setFusionTier(fusionTier: PlutonCopilotFusionTierId): Promise<void> {
+    await this.sdkSession.setFusionTier(fusionTier);
+    this.fusionTier = fusionTier;
   }
 
   getCurrentModel() {

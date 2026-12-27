@@ -13,9 +13,16 @@ import { COPILOT_HOME } from '../../core/constants';
 import { RuntimeConnection, CopilotClient } from '@microsoft/copilot-sdk';
 import { PlutonCopilotSessionAdapter } from './adapter';
 
+/** Copilot Client singleton */
 let copilotClient: PlutonCopilotClient | undefined;
 let copilotClientPromise: Promise<PlutonCopilotClient> | undefined;
 
+/**
+ * Lazly create/fetch a single copilot client to be shared
+ * by all pluton copilot sessions.
+ *
+ * @returns singleton copilot client
+ */
 export async function fetchCopilotClient(): Promise<PlutonCopilotClient> {
   if (copilotClient) return copilotClient;
 
@@ -35,11 +42,14 @@ export async function fetchCopilotClient(): Promise<PlutonCopilotClient> {
     copilotClient = await copilotClientPromise;
     return copilotClient;
   } finally {
-    // we have made the client so not needed
+    // we have made the client so promise no longer needed
     copilotClientPromise = undefined;
   }
 }
 
+/**
+ * Dump the singleton copilot client during cleanup.
+ */
 export async function disposeCopilotRuntime(): Promise<void> {
   await Promise.resolve(copilotClientPromise);
 
@@ -49,6 +59,11 @@ export async function disposeCopilotRuntime(): Promise<void> {
   }
 }
 
+/**
+ * Delete a specific copilot session's data.
+ *
+ * @param sessionId unique ID for copilot session
+ */
 export async function deleteCopilotSessionData(
   sessionId: string,
 ): Promise<void> {
@@ -56,6 +71,12 @@ export async function deleteCopilotSessionData(
   await client.deleteSession(sessionId);
 }
 
+/**
+ * Returns the enabled copilot models catalog with
+ * proper metadata (thinking levels, fusion tiers)
+ *
+ * @returns list of copilot models
+ */
 export async function getCopilotModelCatalog(): Promise<PlutonCopilotModelCatalog> {
   const client = await fetchCopilotClient();
   const catalog = await client.rpc.models.list({});
@@ -76,6 +97,14 @@ export async function getCopilotModelCatalog(): Promise<PlutonCopilotModelCatalo
   };
 }
 
+/**
+ * Resolve the custom params supplied for copilot
+ * session creation/resumption.
+ *
+ * @param options custom params for copilot session
+ * @param config default for copilot session
+ * @returns
+ */
 function resolveSessionOptions(
   options: CreateCopilotSessionOptions,
   config: PlutonCopilotConfig,
@@ -88,6 +117,13 @@ function resolveSessionOptions(
   };
 }
 
+/**
+ * Resume an existing copilot session.
+ *
+ * @param options custom params for copilot session
+ * @param config default for copilot session
+ * @returns copilot session runtime
+ */
 export async function resumeCopilotSessionRuntime(
   options: ResumeCopilotSessionOptions,
   config: PlutonCopilotConfig,
@@ -113,10 +149,16 @@ export async function resumeCopilotSessionRuntime(
     resolved.cwd,
     resolved.modelId,
     resolved.fusionTier,
-    [],
   );
 }
 
+/**
+ * Create a new copilot session.
+ *
+ * @param options custom params for copilot session
+ * @param config default for copilot session
+ * @returns copilot session runtime
+ */
 export async function createCopilotSessionRuntime(
   options: CreateCopilotSessionOptions,
   config: PlutonCopilotConfig,
@@ -143,7 +185,6 @@ export async function createCopilotSessionRuntime(
     resolved.cwd,
     resolved.modelId,
     resolved.fusionTier,
-    [],
   );
 }
 
@@ -152,7 +193,6 @@ function createSessionRuntime(
   cwd: string,
   modelId: string,
   fusionTier: PlutonCopilotFusionTierId,
-  toolNames: readonly string[],
   thinkingLevel?: PlutonCopilotThinkingLevel,
 ): PlutonCopilotSessionRuntime {
   const adapter = new PlutonCopilotSessionAdapter(
@@ -165,7 +205,6 @@ function createSessionRuntime(
   return {
     cwd,
     sessionId: sdkSession.sessionId,
-    toolNames,
     session: adapter,
     dispose: () => adapter.dispose(),
   };

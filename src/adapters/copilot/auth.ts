@@ -15,8 +15,8 @@ export async function getCopilotAccounts(client: PlutonCopilotClient) {
 }
 
 /**
- * Retrieve the list of copilot auth providers
- * (for pluton only Oauth sign-in will be implemented).
+ * Retrieve the list of copilot auth providers 
+ * (personal, enterprise or M365)
  *
  * @param client singleton copilot client
  * @returns list of auth providers

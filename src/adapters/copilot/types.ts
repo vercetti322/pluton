@@ -7,7 +7,9 @@ import type {
   Attachment,
   AssistantMessageToolRequest,
   CurrentToolMetadata,
+  MessageOptions,
 } from '@microsoft/copilot-sdk';
+import type { PlutonCopilotSessionAdapter } from './adapter';
 
 /** copilot's thinking levels */
 export type PlutonCopilotThinkingLevel = 'low' | 'medium' | 'high' | 'xhigh';
@@ -48,22 +50,7 @@ export type PlutonCopilotSdkSession = CopilotSession;
 export type PlutonCopilotSessionRuntime = {
   cwd: string;
   sessionId: string;
-  toolNames: readonly string[];
-
-  session: {
-    prompt(text: string): Promise<void>;
-    abort(): Promise<void>;
-    waitForIdle(): Promise<void>;
-    getMessages(): Promise<PlutonCopilotMessage[]>;
-    subscribe(listener: (event: SessionEvent) => void): () => void;
-    setModel(modelId: string, fusionTier?: FusionTier): Promise<void>;
-    getCurrentModel(): {
-      provider: 'github-copilot';
-      id: string;
-      fusionTier?: FusionTier;
-    };
-  };
-
+  session: PlutonCopilotSessionAdapter;
   dispose(): Promise<void>;
 };
 
@@ -106,4 +93,10 @@ export interface PlutonCopilotMessage {
   model?: string;
   toolRequests?: AssistantMessageToolRequest[];
   attachments?: Attachment[];
+}
+
+/** type alias for copilot prompt options */
+export interface PlutonCopilotPromptOptions {
+  prompt: string;
+  attachments?: MessageOptions['attachments'];
 }
