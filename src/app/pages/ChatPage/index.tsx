@@ -77,10 +77,7 @@ export function ChatPage() {
       </scrollbox>
 
       <box paddingRight={1} flexShrink={0}>
-        <CopilotPrompt
-          onSubmit={submitPrompt}
-          disabled={!isReady || isLoading}
-        />
+        <CopilotPrompt onSubmit={submitPrompt} />
       </box>
 
       <box
