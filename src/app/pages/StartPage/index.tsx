@@ -1,7 +1,7 @@
 import { THEME } from '../../../theme';
 import { useHarnessPicker } from '../../hooks/useHarnessPicker';
-import { InfoPanel } from './components/InfoPanel';
-import { KeyHints } from './components/KeyHints';
+import { InfoPanel } from '../../common/InfoPanel';
+import { KeyHints } from '../../common/KeyHints';
 import PlutonLogo from '../../common/Logo';
 import { HarnessAuthFlow } from './components/HarnessAuthFlow';
 import { HarnessList } from './components/HarnessList';
