@@ -72,10 +72,10 @@ export function StartPage({
         right={0}
         width="100%"
         boxSizing="border-box"
-        marginBottom={2}
+        marginBottom={1}
         paddingTop={1}
-        paddingLeft={4}
-        paddingRight={4}
+        paddingLeft={3}
+        paddingRight={3}
         flexDirection="row"
         flexWrap="no-wrap"
         justifyContent="space-between"

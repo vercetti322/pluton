@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { sep } from 'node:path';
 import { THEME } from '../../../../theme';
-import { PlutonHarness } from '../../../../core/types';
 
 function getCwd(max = 26): string {
   const home = homedir();
