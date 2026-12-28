@@ -1,51 +1,17 @@
-import { useCallback, useState } from 'react';
 import { CopilotPrompt } from './components/CopilotPrompt';
 import { UserMessage } from './components/UserMessage';
 import { AssistantMessage } from './components/AssistantMessage';
+import { ThinkingBlock } from './components/ThinkingBlock';
+import { ShellExecutionBlock } from './components/ShellExecutionBlock';
+import { ToolBlock } from './components/ToolBlock';
 import { KeyHints } from '../../common/KeyHints';
 import { InfoPanel } from '../../common/InfoPanel';
 import PlutonLogo from '../../common/Logo';
-import { createCopilotSessionRuntime } from '../../../adapters/copilot/runtime';
-
-interface ChatMessage {
-  id: number;
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-const ASSISTANT_PLACEHOLDER =
-  'This is a placeholder response. Copilot is not connected yet.';
-
-const runtime = await createCopilotSessionRuntime({
-  cwd: process.cwd(),
-});
+import { useCopilotSession } from '../../hooks/useCopilotSession';
 
 export function ChatPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-
-  const handlePromptSubmit = useCallback(async (prompt: string) => {
-    const userMessageId = Date.now();
-    const assistantMessageId = userMessageId + 1;
-
-    setMessages((messages) => [
-      ...messages,
-      { id: userMessageId, role: 'user', content: prompt },
-      { id: assistantMessageId, role: 'assistant', content: '' },
-    ]);
-
-    await runtime.session.prompt({
-      prompt,
-      onDelta: (delta) => {
-        setMessages((messages) =>
-          messages.map((message) =>
-            message.id === assistantMessageId
-              ? { ...message, content: message.content + delta }
-              : message,
-          ),
-        );
-      },
-    });
-  }, []);
+  const { messages, submitPrompt, isReady, isLoading, error } =
+    useCopilotSession();
 
   return (
     <box width="100%" height="100%" flexDirection="column">
@@ -73,14 +39,48 @@ export function ChatPage() {
             message.role === 'user' ? (
               <UserMessage key={message.id} content={message.content} />
             ) : (
-              <AssistantMessage key={message.id} content={message.content} />
+              <box key={message.id} width="100%" flexDirection="column" gap={1}>
+                {message.reasoning && (
+                  <ThinkingBlock content={message.reasoning} />
+                )}
+                {message.tools?.map((execution) =>
+                  execution.name.toLowerCase() === 'bash' ||
+                  execution.name.toLowerCase() === 'shell' ? (
+                    <ShellExecutionBlock
+                      key={execution.id}
+                      execution={execution}
+                    />
+                  ) : (
+                    <ToolBlock key={execution.id} execution={execution} />
+                  ),
+                )}
+                {message.content && (
+                  <AssistantMessage content={message.content} />
+                )}
+                {message.status === 'streaming' &&
+                  !message.content &&
+                  !message.reasoning &&
+                  !message.tools?.length && (
+                    <box paddingX={5}>
+                      <text fg="#747986">Thinking...</text>
+                    </box>
+                  )}
+              </box>
             ),
+          )}
+          {error && (
+            <box paddingX={5}>
+              <text fg="#F87171">{error}</text>
+            </box>
           )}
         </box>
       </scrollbox>
 
       <box paddingRight={1} flexShrink={0}>
-        <CopilotPrompt onSubmit={handlePromptSubmit} />
+        <CopilotPrompt
+          onSubmit={submitPrompt}
+          disabled={!isReady || isLoading}
+        />
       </box>
 
       <box
