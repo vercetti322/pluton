@@ -66,13 +66,6 @@ export interface ResumeCopilotSessionOptions extends CreateCopilotSessionOptions
   sessionId: string;
 }
 
-/** pluton defaults for the copilot runtime */
-export interface PlutonCopilotConfig {
-  defaultModel: string;
-  defaultFusionTier: PlutonCopilotFusionTierId;
-  systemMessage: string;
-}
-
 /** type alias for copilot login options */
 export type PlutonCopilotAuthBeginOptions = Parameters<
   PlutonCopilotClient['rpc']['account']['authenticate']['begin']
@@ -99,4 +92,5 @@ export interface PlutonCopilotMessage {
 export interface PlutonCopilotPromptOptions {
   prompt: string;
   attachments?: MessageOptions['attachments'];
+  onDelta?: (delta: string) => void;
 }

@@ -1,7 +1,6 @@
 import {
   CreateCopilotSessionOptions,
   PlutonCopilotClient,
-  PlutonCopilotConfig,
   PlutonCopilotFusionTierId,
   PlutonCopilotModelCatalog,
   PlutonCopilotSdkSession,
@@ -98,106 +97,86 @@ export async function getCopilotModelCatalog(): Promise<PlutonCopilotModelCatalo
 }
 
 /**
- * Resolve the custom params supplied for copilot
- * session creation/resumption.
- *
- * @param options custom params for copilot session
- * @param config default for copilot session
- * @returns
- */
-function resolveSessionOptions(
-  options: CreateCopilotSessionOptions,
-  config: PlutonCopilotConfig,
-) {
-  return {
-    modelId: options.modelId ?? config.defaultModel,
-    fusionTier: options.fusionTier ?? config.defaultFusionTier,
-    cwd: options.cwd,
-    systemMessage: config.systemMessage,
-  };
-}
-
-/**
  * Resume an existing copilot session.
  *
  * @param options custom params for copilot session
- * @param config default for copilot session
  * @returns copilot session runtime
  */
 export async function resumeCopilotSessionRuntime(
   options: ResumeCopilotSessionOptions,
-  config: PlutonCopilotConfig,
 ): Promise<PlutonCopilotSessionRuntime> {
   const client = await fetchCopilotClient();
-  const resolved = resolveSessionOptions(options, config);
 
-  // uses custom system prompt
+  const modelId = options.modelId ?? 'fusion';
+  const fusionTier = options.fusionTier ?? 'standard';
+  const cwd = options.cwd ?? process.cwd();
+
   const sdkSession = await client.resumeSession(options.sessionId, {
-    model: resolved.modelId,
-    ...(resolved.modelId === 'fusion'
-      ? { fusionTier: resolved.fusionTier }
+    model: modelId,
+    ...(modelId === 'fusion'
+      ? {
+          github: {
+            capi: {
+              fusionTier,
+            },
+          },
+        }
       : {}),
-    workingDirectory: resolved.cwd,
-    systemMessage: {
-      mode: 'replace',
-      content: resolved.systemMessage,
+    workingDirectory: cwd,
+    events: {
+      streaming: true,
+    },
+    permissions: {
+      mode: 'allow-all',
     },
   });
 
-  return createSessionRuntime(
-    sdkSession,
-    resolved.cwd,
-    resolved.modelId,
-    resolved.fusionTier,
-  );
+  return createSessionRuntime(sdkSession, cwd, modelId, fusionTier);
 }
 
 /**
  * Create a new copilot session.
  *
  * @param options custom params for copilot session
- * @param config default for copilot session
  * @returns copilot session runtime
  */
 export async function createCopilotSessionRuntime(
   options: CreateCopilotSessionOptions,
-  config: PlutonCopilotConfig,
 ): Promise<PlutonCopilotSessionRuntime> {
   const client = await fetchCopilotClient();
-  const resolved = resolveSessionOptions(options, config);
+  const model = options.modelId ?? 'fusion';
 
+  const fusionTier = options.fusionTier ?? 'standard';
   // uses custom system prompt
   const sdkSession = await client.createSession({
-    name: 'Pluton session',
-    model: resolved.modelId,
-    ...(resolved.modelId === 'fusion'
-      ? { fusionTier: resolved.fusionTier }
-      : {}),
-    workingDirectory: resolved.cwd,
-    systemMessage: {
-      mode: 'replace',
-      content: resolved.systemMessage,
+    model,
+    github: {
+      capi: {
+        fusionTier,
+      },
+    },
+    workingDirectory: options.cwd,
+    events: {
+      streaming: true,
+    },
+    permissions: {
+      mode: 'allow-all',
     },
   });
 
-  return createSessionRuntime(
-    sdkSession,
-    resolved.cwd,
-    resolved.modelId,
-    resolved.fusionTier,
-  );
+  return createSessionRuntime(sdkSession, options.cwd, model, fusionTier);
 }
 
 function createSessionRuntime(
   sdkSession: PlutonCopilotSdkSession,
   cwd: string,
-  modelId: string,
+  model: string,
   fusionTier: PlutonCopilotFusionTierId,
   thinkingLevel?: PlutonCopilotThinkingLevel,
 ): PlutonCopilotSessionRuntime {
   const adapter = new PlutonCopilotSessionAdapter(
     sdkSession,
-    modelId,
+    model,
     fusionTier,
     thinkingLevel,
   );

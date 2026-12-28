@@ -15,7 +15,7 @@ export class PlutonCopilotSessionAdapter {
 
   constructor(
     private readonly sdkSession: CopilotSession,
-    private modelId: string,
+    private model: string,
     private fusionTier?: PlutonCopilotFusionTierId,
     private thinkingLevel?: PlutonCopilotThinkingLevel,
   ) {}
@@ -27,6 +27,14 @@ export class PlutonCopilotSessionAdapter {
    * @param options text prompt and optional attachments
    */
   async prompt(options: PlutonCopilotPromptOptions): Promise<void> {
+    const unsubscribe = options.onDelta
+      ? this.subscribe((event) => {
+          if (event.type === 'assistant.message_delta') {
+            options.onDelta?.(event.data.deltaContent);
+          }
+        })
+      : undefined;
+
     const turn = this.sdkSession
       .sendAndWait({
         prompt: options.prompt,
@@ -39,6 +47,8 @@ export class PlutonCopilotSessionAdapter {
     try {
       await turn;
     } finally {
+      unsubscribe?.();
+
       if (this.pendingTurn === turn) {
         this.pendingTurn = undefined;
       }
@@ -57,9 +67,9 @@ export class PlutonCopilotSessionAdapter {
   }
 
   /**
-   * Retrieve list of user/assistant messages 
+   * Retrieve list of user/assistant messages
    * in a copilot session
-   * 
+   *
    * @returns list of copilot messages
    */
   async getMessages(): Promise<PlutonCopilotMessage[]> {
@@ -100,14 +110,14 @@ export class PlutonCopilotSessionAdapter {
     return this.sdkSession.on(listener);
   }
 
-  async setModel(modelId: string): Promise<void> {
-    const previousModel = this.modelId;
-    this.modelId = modelId;
+  async setModel(model: string): Promise<void> {
+    const previousModel = this.model;
+    this.model = model;
 
     try {
       await this.applyModelSettings();
     } catch (error) {
-      this.modelId = previousModel;
+      this.model = previousModel;
       throw error;
     }
   }
@@ -120,7 +130,7 @@ export class PlutonCopilotSessionAdapter {
   getCurrentModel() {
     return {
       provider: 'github-copilot' as const,
-      id: this.modelId,
+      id: this.model,
       fusionTier: this.fusionTier,
     };
   }
@@ -155,7 +165,7 @@ export class PlutonCopilotSessionAdapter {
   }
 
   private async applyModelSettings(): Promise<void> {
-    await this.sdkSession.setModel(this.modelId, {
+    await this.sdkSession.setModel(this.model, {
       ...(this.fusionTier ? { fusionTier: this.fusionTier } : {}),
       ...(this.thinkingLevel ? { reasoningEffort: this.thinkingLevel } : {}),
     });

@@ -10,13 +10,12 @@ export function UserMessage({ content }: Readonly<UserMessageProps>) {
       width="100%"
       flexDirection="row"
       backgroundColor={THEME.colors.background}
-      paddingX={1.5}
-      paddingBottom={1}
+      paddingRight={2}
+      paddingLeft={2}
     >
       <box
         flexGrow={1}
         minHeight={3}
-        maxHeight={5}
         flexDirection="column"
         backgroundColor={THEME.colors.surface}
         border={['left']}

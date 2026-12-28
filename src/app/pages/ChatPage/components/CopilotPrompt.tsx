@@ -1,10 +1,15 @@
-import type { TextareaRenderable } from '@opentui/core';
+import type { TextareaRenderable, TextareaOptions } from '@opentui/core';
 import { useRef } from 'react';
 import { THEME } from '../../../../theme';
 
 interface CopilotPromptProps {
   onSubmit: (value: string) => void;
 }
+
+const PROMPT_KEY_BINDINGS: TextareaOptions['keyBindings'] = [
+  { name: 'return', action: 'submit' },
+  { name: 'return', shift: true, action: 'newline' },
+];
 
 export function CopilotPrompt({ onSubmit }: Readonly<CopilotPromptProps>) {
   const textareaRef = useRef<TextareaRenderable>(null);
@@ -41,6 +46,7 @@ export function CopilotPrompt({ onSubmit }: Readonly<CopilotPromptProps>) {
           placeholder="Ask anything..."
           focused
           minHeight={1}
+          keyBindings={PROMPT_KEY_BINDINGS}
           maxHeight={1}
           onSubmit={handleSubmit}
         />

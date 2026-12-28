@@ -4,11 +4,9 @@ interface AssistantMessageProps {
   content: string;
 }
 
-export function AssistantMessage({
-  content,
-}: Readonly<AssistantMessageProps>) {
+export function AssistantMessage({ content }: Readonly<AssistantMessageProps>) {
   return (
-    <box width="100%" flexDirection="row" paddingX={3} paddingY={1}>
+    <box width="100%" flexDirection="row" paddingX={5}>
       <text fg={THEME.colors.foreground}>{content}</text>
     </box>
   );
