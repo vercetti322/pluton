@@ -61,71 +61,76 @@ export function useGitHubCopilotAuth({
       await cancelCopilotAuthentication(client, flowId).catch(() => {});
     };
 
-    const handleStep = async (initialStep: AuthStep) => {
-      let step = initialStep;
+    const advance = () =>
+      advanceCopilotAuthentication(client!, { flowId: flowId! });
 
-      while (active && !controller.signal.aborted) {
+    const handleDeviceCode = async (
+      step: Extract<AuthStep, { kind: 'device-code' }>,
+    ): Promise<AuthStep | undefined> => {
+      if (currentCode !== step.userCode) {
+        currentCode = step.userCode;
+        codeExpiresAt = Date.now() + step.expiresIn * 1000;
+      }
+
+      setDeviceCode(step.userCode);
+      setVerificationUri(step.verificationUri);
+
+      setStatus('Waiting for GitHub authorization...');
+      const remaining = codeExpiresAt - Date.now();
+
+      if (remaining <= 0) {
+        throw new Error('GitHub device code expired.');
+      }
+
+      const continued = await delay(
+        Math.min(step.interval * 1000, remaining),
+        controller.signal,
+      );
+
+      if (!continued) return undefined;
+
+      if (Date.now() >= codeExpiresAt) {
+        throw new Error('GitHub device code expired.');
+      }
+
+      return advance();
+    };
+
+    const handleOpenUrl = async (
+      step: Extract<AuthStep, { kind: 'open-url' }>,
+    ): Promise<AuthStep> => {
+      setVerificationUri(step.url);
+      setStatus('Opening GitHub authorization...');
+
+      try {
+        await openExternalUrl(step.url);
+      } catch {
+        // Keep the URL visible so the user can open it manually.
+      }
+
+      return advance();
+    };
+
+    const handleStep = async (initialStep: AuthStep): Promise<void> => {
+      let step: AuthStep | undefined = initialStep;
+
+      while (active && !controller.signal.aborted && step) {
         switch (step.kind) {
-          case 'device-code': {
-            if (currentCode !== step.userCode) {
-              currentCode = step.userCode;
-              codeExpiresAt = Date.now() + step.expiresIn * 1000;
-            }
-
-            setDeviceCode(step.userCode);
-            setVerificationUri(step.verificationUri);
-            setStatus('Waiting for GitHub authorization...');
-
-            const remaining = codeExpiresAt - Date.now();
-
-            if (remaining <= 0) {
-              throw new Error('GitHub device code expired.');
-            }
-
-            const continued = await delay(
-              Math.min(step.interval * 1000, remaining),
-              controller.signal,
-            );
-
-            if (!continued) return;
-
-            if (Date.now() >= codeExpiresAt) {
-              throw new Error('GitHub device code expired.');
-            }
-
-            step = await advanceCopilotAuthentication(client!, {
-              flowId: flowId!,
-            });
-
+          case 'device-code':
+            step = await handleDeviceCode(step);
             break;
-          }
 
-          case 'open-url': {
-            setVerificationUri(step.url);
-            setStatus('Opening GitHub authorization...');
-
-            try {
-              await openExternalUrl(step.url);
-            } catch {
-              // Keep the URL visible so the user can open it manually.
-            }
-
-            step = await advanceCopilotAuthentication(client!, {
-              flowId: flowId!,
-            });
-
+          case 'open-url':
+            step = await handleOpenUrl(step);
             break;
-          }
 
-          case 'plaintext-consent-required': {
+          case 'plaintext-consent-required':
             await cancel();
-
             throw new Error(
               'Secure credential storage is unavailable. Configure an OS credential store and try again.',
             );
-          }
 
-          case 'completed': {
+          case 'completed':
             completed = true;
             setDeviceCode(undefined);
             setVerificationUri(undefined);
@@ -133,12 +138,10 @@ export function useGitHubCopilotAuth({
 
             if (active) onConfigured();
             return;
-          }
 
-          case 'failed': {
+          case 'failed':
             completed = true;
             throw new Error(step.message);
-          }
         }
       }
     };
@@ -146,18 +149,15 @@ export function useGitHubCopilotAuth({
     const authenticate = async () => {
       try {
         client = await fetchCopilotClient();
-
         if (!active) return;
 
         setStatus('Starting GitHub authentication...');
-
         const flow = await beginCopilotAuthentication(client, {
           kind: 'gitHub',
           method: 'device-code',
         });
 
         flowId = flow.flowId;
-
         if (!active) {
           await cancel();
           return;
@@ -170,7 +170,6 @@ export function useGitHubCopilotAuth({
         await handleStep(step);
       } catch (cause) {
         if (!active) return;
-
         await cancel();
 
         setError(
@@ -181,7 +180,6 @@ export function useGitHubCopilotAuth({
     };
 
     void authenticate();
-
     return () => {
       active = false;
       controller.abort();

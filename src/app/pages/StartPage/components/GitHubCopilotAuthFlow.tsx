@@ -12,13 +12,8 @@ export function GitHubCopilotAuthFlow({
   harness,
   onConfigured,
 }: GithubCopilotAuthFlowProps) {
-  const {
-    deviceCode,
-    verificationUri,
-    status,
-    error,
-    openVerificationUri,
-  } = useGitHubCopilotAuth({ onConfigured });
+  const { deviceCode, verificationUri, status, error, openVerificationUri } =
+    useGitHubCopilotAuth({ onConfigured });
 
   return (
     <box flexDirection="column" paddingLeft={2} gap={1}>
