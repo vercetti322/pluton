@@ -39,8 +39,9 @@ export function InfoPanel() {
   return (
     <box flexDirection="row" flexShrink={0}>
       <text fg={THEME.colors.foreground}>{cwd.value}</text>
+      <text fg={THEME.colors.mutedForeground}> · </text>
       {branch.value && (
-        <text fg={THEME.colors.accent}> git:{branch.value}</text>
+        <text fg={THEME.colors.accent}>git({branch.value})</text>
       )}
     </box>
   );

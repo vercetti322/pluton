@@ -10,7 +10,7 @@ export function ChatPage() {
         flexDirection="row"
         justifyContent="center"
         width="100%"
-        marginTop={5}
+        marginTop={4}
         paddingTop={1}
       >
         <PlutonLogo />
