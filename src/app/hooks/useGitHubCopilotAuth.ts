@@ -53,12 +53,19 @@ export function useGitHubCopilotAuth({
 
     let currentCode: string | undefined;
     let codeExpiresAt = 0;
+    let cancelPromise: Promise<void> | undefined;
 
-    const cancel = async () => {
-      if (!client || !flowId || completed) return;
+    // make cancel idempotent, preventing parallel calls to cancel
+    const cancel = (): Promise<void> => {
+      if (!client || !flowId || completed) return Promise.resolve();
+      if (cancelPromise !== undefined) return cancelPromise;
 
       completed = true;
-      await cancelCopilotAuthentication(client, flowId).catch(() => {});
+      cancelPromise = cancelCopilotAuthentication(client, flowId).catch(
+        () => {},
+      );
+
+      return cancelPromise;
     };
 
     const advance = () =>
