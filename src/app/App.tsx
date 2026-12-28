@@ -27,7 +27,7 @@ export function App() {
     () =>
       setAuthStatuses((prev) => ({
         ...prev,
-        // Update the configured harness here if its ID is available.
+        'github-copilot': true,
       })),
     [],
   );
