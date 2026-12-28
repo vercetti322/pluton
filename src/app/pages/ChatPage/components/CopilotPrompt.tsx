@@ -1,3 +1,5 @@
+import type { TextareaRenderable } from '@opentui/core';
+import { useRef } from 'react';
 import { THEME } from '../../../../theme';
 
 interface CopilotPromptProps {
@@ -5,6 +7,16 @@ interface CopilotPromptProps {
 }
 
 export function CopilotPrompt({ onSubmit }: Readonly<CopilotPromptProps>) {
+  const textareaRef = useRef<TextareaRenderable>(null);
+
+  const handleSubmit = () => {
+    const value = textareaRef.current?.plainText.trim();
+    if (!value) return;
+
+    onSubmit(value);
+    textareaRef.current?.setText('');
+  };
+
   return (
     <box
       width="100%"
@@ -25,10 +37,12 @@ export function CopilotPrompt({ onSubmit }: Readonly<CopilotPromptProps>) {
         gap={1}
       >
         <textarea
+          ref={textareaRef}
           placeholder="Ask anything..."
           focused
           minHeight={1}
           maxHeight={1}
+          onSubmit={handleSubmit}
         />
         <box
           flexDirection="row"
