@@ -1,6 +1,6 @@
 import { CopilotPrompt } from './components/CopilotPrompt';
-import { KeyHints } from '../StartPage/components/KeyHints';
-import { InfoPanel } from '../StartPage/components/InfoPanel';
+import { KeyHints } from '../../common/KeyHints';
+import { InfoPanel } from '../../common/InfoPanel';
 import PlutonLogo from '../../common/Logo';
 
 export function ChatPage() {
