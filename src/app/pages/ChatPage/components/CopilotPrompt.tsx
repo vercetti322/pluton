@@ -1,0 +1,52 @@
+import { THEME } from '../../../../theme';
+
+interface CopilotPromptProps {
+  onSubmit: (value: string) => void;
+}
+
+export function CopilotPrompt({ onSubmit }: Readonly<CopilotPromptProps>) {
+  return (
+    <box
+      width="100%"
+      flexDirection="row"
+      backgroundColor={THEME.colors.background}
+      paddingX={1.5}
+      paddingBottom={1}
+    >
+      <box
+        flexGrow={1}
+        flexDirection="column"
+        backgroundColor={THEME.colors.surface}
+        border={['left']}
+        borderColor={THEME.colors.primary}
+        borderStyle="heavy"
+        paddingX={2}
+        paddingY={1}
+        gap={1}
+      >
+        <textarea
+          placeholder="Ask anything..."
+          focused
+          minHeight={1}
+          maxHeight={1}
+        />
+        <box
+          flexDirection="row"
+          justifyContent="space-between"
+          alignItems="center"
+        >
+          <text fg={THEME.colors.mutedForeground}>
+            # Files · Directories · Attach image
+          </text>
+          <box flexDirection="row" alignItems="center" gap={1}>
+            <text fg={THEME.colors.primary}>Github Copilot</text>
+            <text fg={THEME.colors.mutedForeground}>·</text>
+            <text fg={THEME.colors.foreground}>Copilot Fusion</text>
+            <text fg={THEME.colors.mutedForeground}>·</text>
+            <text fg={THEME.colors.mutedForeground}>Max</text>
+          </box>
+        </box>
+      </box>
+    </box>
+  );
+}
