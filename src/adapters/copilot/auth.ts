@@ -15,7 +15,7 @@ export async function getCopilotAccounts(client: PlutonCopilotClient) {
 }
 
 /**
- * Retrieve the list of copilot auth providers 
+ * Retrieve the list of copilot auth providers
  * (personal, enterprise or M365)
  *
  * @param client singleton copilot client
@@ -67,4 +67,17 @@ export async function logoutCopilotAccount(
   accountId: string,
 ) {
   return client.rpc.account.logout({ accountId });
+}
+
+/**
+ * Cancel an ongoing Copilot authentication flow.
+ *
+ * @param client Copilot client that owns the flow
+ * @param flowId ID returned by beginCopilotAuthentication
+ */
+export async function cancelCopilotAuthentication(
+  client: PlutonCopilotClient,
+  flowId: string,
+): Promise<void> {
+  await client.rpc.account.authenticate.cancel({ flowId });
 }

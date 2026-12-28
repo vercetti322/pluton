@@ -1,149 +1,285 @@
 import { useEffect, useRef, useState } from 'react';
-import type {
-  PlutonAuthCallbacks,
-  PlutonAuthPrompt,
-  PlutonDeviceCodeEvent,
-  PlutonProvider,
-} from '../../../../sdk/auth/types';
-import { loginProvider } from '../../../../sdk/auth/api';
+import type { PlutonHarness } from '../../../../core/types';
+import {
+  beginCopilotAuthentication,
+  advanceCopilotAuthentication,
+  cancelCopilotAuthentication,
+} from '../../../../adapters/copilot/auth';
+import { fetchCopilotClient } from '../../../../adapters/copilot/runtime';
 import { THEME } from '../../../../theme';
 import { openExternalUrl } from '../../../hooks/openExternalUrl';
 import { DeviceCode } from './DeviceCode';
 
-type PendingPrompt = {
-  resolve: (value: string) => void;
-  reject: (reason?: unknown) => void;
-};
+type Client = Awaited<ReturnType<typeof fetchCopilotClient>>;
+type AuthStep = Awaited<ReturnType<typeof advanceCopilotAuthentication>>;
+
+type GithubCopilotAuthFlowProps = Readonly<{
+  harness: PlutonHarness;
+  onConfigured: () => void;
+}>;
+
+function delay(ms: number, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve(false);
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+
+    const onAbort = () => {
+      clearTimeout(timeout);
+      resolve(false);
+    };
+
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 export function GitHubCopilotAuthFlow({
-  provider,
+  harness,
   onConfigured,
-}: Readonly<{
-  provider: PlutonProvider;
-  onConfigured: () => void;
-}>) {
-  const [authPrompt, setAuthPrompt] = useState<PlutonAuthPrompt>();
-  const [deviceCode, setDeviceCode] = useState<PlutonDeviceCodeEvent>();
-  const [status, setStatus] = useState('Press Enter to continue...');
+}: GithubCopilotAuthFlowProps) {
+  const [deviceCode, setDeviceCode] = useState<string>();
+  const [verificationUri, setVerificationUri] = useState<string>();
+  const [status, setStatus] = useState('Connecting...');
   const [error, setError] = useState<string>();
-  const pendingPromptRef = useRef<PendingPrompt | undefined>(undefined);
+  const [needsConsent, setNeedsConsent] = useState(false);
 
-  // does not change its value between renders or cause a
-  // render when the value is changed
-  const mountedRef = useRef(false);
+  const clientRef = useRef<Client | undefined>(undefined);
+  const flowIdRef = useRef<string | undefined>(undefined);
+  const handleStepRef = useRef<((step: AuthStep) => Promise<void>) | undefined>(
+    undefined,
+  );
+  const submittingRef = useRef(false);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    const abortController = new AbortController();
+  const submitConsent = async (answer: string) => {
+    const client = clientRef.current;
+    const flowId = flowIdRef.current;
+    const handleStep = handleStepRef.current;
 
-    const callbacks: PlutonAuthCallbacks = {
-      prompt: (authPrompt) =>
-        new Promise<string>((resolve, reject) => {
-          pendingPromptRef.current = { resolve, reject };
-          setAuthPrompt(authPrompt);
-        }),
-      notify: (event) => {
-        if (!mountedRef.current) return;
+    if (!client || !flowId || !handleStep || submittingRef.current) {
+      return;
+    }
 
-        switch (event.type) {
-          case 'device_code':
-            setDeviceCode(event);
-            setStatus('Waiting for device activation...');
-            break;
-          case 'progress':
-          case 'info':
-            setStatus(event.message);
-            break;
-          case 'auth_url':
-            setStatus(`Open ${event.url}`);
-            break;
-        }
-      },
-    };
-
-    void loginProvider(provider, 'oauth', callbacks, {
-      signal: abortController.signal,
-    })
-      .then(() => {
-        if (mountedRef.current) {
-          onConfigured();
-        }
-      })
-      .catch((cause: unknown) => {
-        if (mountedRef.current) {
-          setError(
-            cause instanceof Error ? cause.message : 'GitHub login failed',
-          );
-        }
-      });
-
-    return () => {
-      mountedRef.current = false;
-      abortController.abort();
-      pendingPromptRef.current?.reject(new Error('Login cancelled'));
-      pendingPromptRef.current = undefined;
-    };
-  }, [onConfigured, provider.id]);
-
-  const submitPrompt = (value: string) => {
-    const pendingPrompt = pendingPromptRef.current;
-    if (!pendingPrompt) return;
-
-    pendingPrompt.resolve(value);
-    pendingPromptRef.current = undefined;
-    setAuthPrompt(undefined);
-  };
-
-  const openVerificationUri = async () => {
-    if (!deviceCode) return;
+    submittingRef.current = true;
+    setNeedsConsent(false);
 
     try {
-      await openExternalUrl(deviceCode.verificationUri);
+      const step = await advanceCopilotAuthentication(client, {
+        flowId,
+        allowPlaintext: answer.trim().toLowerCase() === 'yes',
+      });
+
+      if (flowIdRef.current === flowId) {
+        await handleStep(step);
+      }
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Authentication failed.',
+      );
+    } finally {
+      submittingRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    let active = true;
+    let completed = false;
+    let client: Client | undefined;
+    let flowId: string | undefined;
+
+    let currentCode: string | undefined;
+    let codeExpiresAt = 0;
+
+    const cancel = () => {
+      if (!client || !flowId || completed) return;
+
+      void cancelCopilotAuthentication(client, flowId).catch(() => {});
+    };
+
+    const handleStep = async (initialStep: AuthStep) => {
+      let step = initialStep;
+
+      while (active && !controller.signal.aborted) {
+        switch (step.kind) {
+          case 'device-code': {
+            if (currentCode !== step.userCode) {
+              currentCode = step.userCode;
+              codeExpiresAt = Date.now() + step.expiresIn * 1000;
+            }
+
+            setDeviceCode(step.userCode);
+            setVerificationUri(step.verificationUri);
+            setStatus('Waiting for GitHub authorization...');
+
+            const remaining = codeExpiresAt - Date.now();
+
+            if (remaining <= 0) {
+              throw new Error('GitHub device code expired.');
+            }
+
+            const continued = await delay(
+              Math.min(step.interval * 1000, remaining),
+              controller.signal,
+            );
+
+            if (!continued) return;
+
+            if (Date.now() >= codeExpiresAt) {
+              throw new Error('GitHub device code expired.');
+            }
+
+            step = await advanceCopilotAuthentication(client!, {
+              flowId: flowId!,
+            });
+
+            break;
+          }
+
+          case 'open-url': {
+            setVerificationUri(step.url);
+            setStatus('Opening GitHub authorization...');
+
+            try {
+              await openExternalUrl(step.url);
+            } catch {
+              // Keep the URL visible so the user can open it manually.
+            }
+
+            step = await advanceCopilotAuthentication(client!, {
+              flowId: flowId!,
+            });
+
+            break;
+          }
+
+          case 'plaintext-consent-required': {
+            setNeedsConsent(true);
+            setStatus('Credential storage permission required.');
+            return;
+          }
+
+          case 'completed': {
+            completed = true;
+            setDeviceCode(undefined);
+            setVerificationUri(undefined);
+            setStatus(`Signed in as ${step.account.login}.`);
+
+            if (active) onConfigured();
+            return;
+          }
+
+          case 'failed': {
+            completed = true;
+            throw new Error(step.message);
+          }
+        }
+      }
+    };
+
+    handleStepRef.current = handleStep;
+
+    const authenticate = async () => {
+      try {
+        client = await fetchCopilotClient();
+
+        if (!active) return;
+        clientRef.current = client;
+
+        setStatus('Starting GitHub authentication...');
+
+        const flow = await beginCopilotAuthentication(client, {
+          kind: 'gitHub',
+          method: 'device-code',
+        });
+
+        flowId = flow.flowId;
+        flowIdRef.current = flowId;
+
+        if (!active) {
+          cancel();
+          return;
+        }
+
+        const step = await advanceCopilotAuthentication(client, {
+          flowId,
+        });
+
+        await handleStep(step);
+      } catch (cause) {
+        if (!active) return;
+
+        cancel();
+
+        setError(
+          cause instanceof Error ? cause.message : 'Authentication failed.',
+        );
+        setStatus('Authentication failed.');
+      }
+    };
+
+    void authenticate();
+
+    return () => {
+      active = false;
+      controller.abort();
+      cancel();
+
+      clientRef.current = undefined;
+      flowIdRef.current = undefined;
+      handleStepRef.current = undefined;
+    };
+  }, [onConfigured]);
+
+  const openVerificationUri = async () => {
+    if (!verificationUri) return;
+
+    try {
+      await openExternalUrl(verificationUri);
     } catch (cause) {
       setError(
         cause instanceof Error
-          ? `Unable to open verification URL: ${cause.message}`
-          : 'Unable to open verification URL',
+          ? cause.message
+          : 'Unable to open verification URL.',
       );
     }
   };
 
   return (
     <box flexDirection="column" paddingLeft={2} gap={1}>
-      {authPrompt && (
+      <text fg={THEME.colors.foreground}>Sign in to {harness.name}</text>
+
+      {verificationUri && (
         <box flexDirection="column" gap={1}>
-          <text fg={THEME.colors.foreground}>{authPrompt.message}</text>
+          <box onMouseDown={openVerificationUri}>
+            <text fg={THEME.colors.accent}>
+              <a href={verificationUri}>{verificationUri}</a>
+            </text>
+          </box>
+
+          {deviceCode && <DeviceCode code={deviceCode} />}
+        </box>
+      )}
+
+      {needsConsent && (
+        <box flexDirection="column" gap={1}>
+          <text>Allow plaintext credential storage? Type yes or no.</text>
           <input
             focused
-            placeholder={
-              'placeholder' in authPrompt ? authPrompt.placeholder : undefined
-            }
-            onSubmit={submitPrompt}
+            placeholder="yes / no"
+            onSubmit={(value) => void submitConsent(value)}
           />
         </box>
       )}
 
-      {deviceCode && (
-        <box flexDirection="column" gap={1}>
-          <text fg={THEME.colors.foreground}>Enter this code at:</text>
-          <box
-            width="100%"
-            onMouseDown={openVerificationUri}
-          >
-            <text fg={THEME.colors.accent}>
-              <a href={deviceCode.verificationUri}>
-                {deviceCode.verificationUri}
-              </a>
-            </text>
-          </box>
-          <text fg={THEME.colors.mutedForeground}>
-            Click the URL to open it in your browser.
-          </text>
-          <DeviceCode code={deviceCode.userCode} />
-        </box>
-      )}
-
       <text fg={THEME.colors.mutedForeground}>{status}</text>
+
       {error && <text fg={THEME.colors.error}>Error: {error}</text>}
     </box>
   );

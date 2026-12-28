@@ -48,7 +48,7 @@ export function StartPage({
           </text>
 
           <HarnessAuthFlow
-            provider={selectedHarness}
+            harness={selectedHarness}
             onConfigured={onHarnessConfigured}
           />
         </box>

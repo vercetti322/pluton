@@ -12,7 +12,7 @@ export function HarnessAuthFlow({
 }: HarnessAuthFlowProps) {
   if (harness.id === 'github-copilot') {
     return (
-      <GitHubCopilotAuthFlow provider={harness} onConfigured={onConfigured} />
+      <GitHubCopilotAuthFlow harness={harness} onConfigured={onConfigured} />
     );
   }
 
