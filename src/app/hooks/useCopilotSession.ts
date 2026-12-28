@@ -1,0 +1,311 @@
+import {
+  PlutonCopilotSessionEvent,
+  PlutonCopilotChatMessage,
+} from '../../adapters/copilot/types';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PlutonCopilotSessionAdapter } from '../../adapters/copilot/adapter';
+import { createCopilotSessionRuntime } from '../../adapters/copilot/runtime';
+
+interface PlutonCopilotSessionState {
+  messages: PlutonCopilotChatMessage[];
+  events: PlutonCopilotSessionEvent[];
+  isLoading: boolean;
+  isReady: boolean;
+  error: string | null;
+}
+
+export function useCopilotSession() {
+  const sessionRef = useRef<PlutonCopilotSessionAdapter | null>(null);
+  const messageIdRef = useRef(0);
+
+  const [state, setState] = useState<PlutonCopilotSessionState>({
+    messages: [],
+    events: [],
+    isLoading: false,
+    isReady: false,
+    error: null,
+  });
+
+  const handleCopilotSessionEvents = useCallback(
+    (event: PlutonCopilotSessionEvent) => {
+      setState((current) => {
+        let messages = current.messages;
+        const assistantIndex = messages.findLastIndex(
+          (message) => message.role === 'assistant',
+        );
+
+        switch (event.type) {
+          case 'assistant.turn_start': {
+            messages = messages.map((message, index) =>
+              index === assistantIndex
+                ? { ...message, status: 'streaming' }
+                : message,
+            );
+            return { ...current, messages, isLoading: true };
+          }
+
+          case 'assistant.intent': {
+            return { ...current, activity: event.data.intent };
+          }
+
+          case 'assistant.reasoning_delta': {
+            messages = messages.map((message, index) =>
+              index === assistantIndex
+                ? {
+                    ...message,
+                    reasoning:
+                      (message.reasoning ?? '') + event.data.deltaContent,
+                  }
+                : message,
+            );
+            return { ...current, messages };
+          }
+
+          case 'assistant.reasoning': {
+            messages = messages.map((message, index) =>
+              index === assistantIndex
+                ? { ...message, reasoning: event.data.content }
+                : message,
+            );
+            return { ...current, messages };
+          }
+
+          case 'assistant.message_delta': {
+            messages = messages.map((message, index) =>
+              index === assistantIndex
+                ? {
+                    ...message,
+                    sdkMessageId: event.data.messageId,
+                    content: message.content + event.data.deltaContent,
+                    status: 'streaming',
+                  }
+                : message,
+            );
+            return { ...current, messages };
+          }
+
+          case 'assistant.message': {
+            messages = messages.map((message, index) =>
+              index === assistantIndex
+                ? {
+                    ...message,
+                    sdkMessageId: event.data.messageId,
+                    content: event.data.content,
+                    reasoning: event.data.reasoningText,
+                    status: 'completed',
+                  }
+                : message,
+            );
+            return { ...current, messages };
+          }
+
+          case 'assistant.turn_end': {
+            messages = messages.map((message, index) =>
+              index === assistantIndex
+                ? { ...message, status: 'completed' }
+                : message,
+            );
+            return { ...current, messages, activity: undefined };
+          }
+
+          case 'tool.execution_start': {
+            return {
+              ...current,
+              activity: `Running ${event.data.toolName}...`,
+            };
+          }
+
+          case 'tool.execution_progress': {
+            return { ...current, activity: event.data.progressMessage };
+          }
+
+          case 'tool.shell_output': {
+            return { ...current, activity: 'Executing command...' };
+          }
+
+          case 'tool.execution_complete': {
+            return { ...current, activity: undefined };
+          }
+
+          case 'assistant.usage': {
+            return { ...current, usage: event.data };
+          }
+
+          case 'session.usage_info': {
+            return { ...current, usageInfo: event.data };
+          }
+
+          case 'session.context_changed': {
+            return { ...current, context: event.data };
+          }
+
+          case 'session.title_changed': {
+            return { ...current, title: event.data.title };
+          }
+
+          case 'session.compaction_start': {
+            return { ...current, activity: 'Compacting conversation...' };
+          }
+
+          case 'session.compaction_complete': {
+            return { ...current, activity: undefined };
+          }
+
+          case 'session.idle': {
+            return { ...current, isLoading: false, activity: undefined };
+          }
+
+          case 'session.model_change': {
+            return {
+              ...current,
+              model: event.data.newModel,
+              thinkingLevel: event.data.reasoningEffort,
+            };
+          }
+
+          case 'session.auto_tier_switch_failed': {
+            return {
+              ...current,
+              error: 'Automatic model tier switch failed.',
+            };
+          }
+
+          case 'session.error': {
+            return {
+              ...current,
+              isLoading: false,
+              error: event.data.message,
+              activity: undefined,
+            };
+          }
+
+          default:
+            return current;
+        }
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let mounted = true;
+    let unsubscribe: (() => void) | undefined;
+    let dispose: (() => Promise<void>) | undefined;
+
+    const initialize = async () => {
+      try {
+        const runtime = await createCopilotSessionRuntime({
+          cwd: process.cwd(),
+        });
+
+        if (!mounted) {
+          await runtime.session.dispose();
+          return;
+        }
+
+        sessionRef.current = runtime.session;
+        unsubscribe = runtime.session.subscribe(handleCopilotSessionEvents);
+        dispose = () => runtime.session.dispose();
+
+        setState((current) => ({
+          ...current,
+          isReady: true,
+          error: null,
+        }));
+      } catch (error) {
+        if (!mounted) return;
+
+        setState((current) => ({
+          ...current,
+          error:
+            error instanceof Error
+              ? error.message
+              : 'Failed to initialize Copilot session.',
+          isReady: false,
+        }));
+      }
+    };
+
+    void initialize();
+    return () => {
+      mounted = false;
+      unsubscribe?.();
+
+      if (dispose) {
+        void dispose();
+      }
+      sessionRef.current = null;
+    };
+  }, [handleCopilotSessionEvents]);
+
+  const submitPrompt = useCallback(
+    async (prompt: string) => {
+      const session = sessionRef.current;
+      if (!session || !state.isReady || state.isLoading || !prompt.trim()) {
+        return;
+      }
+
+      const userMessage: PlutonCopilotChatMessage = {
+        id: ++messageIdRef.current,
+        role: 'user',
+        content: prompt,
+        status: 'completed',
+      };
+
+      const assistantMessage: PlutonCopilotChatMessage = {
+        id: ++messageIdRef.current,
+        role: 'assistant',
+        content: '',
+        status: 'streaming',
+      };
+
+      setState((current) => ({
+        ...current,
+        messages: [...current.messages, userMessage, assistantMessage],
+        isLoading: true,
+        error: null,
+        activity: null,
+      }));
+
+      try {
+        await session.prompt({ prompt });
+      } catch (error) {
+        setState((current) => ({
+          ...current,
+          messages: current.messages.map((message) =>
+            message.id === assistantMessage.id
+              ? { ...message, status: 'error' }
+              : message,
+          ),
+          isLoading: false,
+          error:
+            error instanceof Error ? error.message : 'Failed to send prompt.',
+        }));
+      }
+    },
+    [state.isReady, state.isLoading],
+  );
+
+  const abort = useCallback(async () => {
+    const session = sessionRef.current;
+    if (!session || !state.isLoading) return;
+
+    try {
+      await session.abort();
+    } catch (error) {
+      setState((current) => ({
+        ...current,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Failed to abort Copilot session.',
+      }));
+    }
+  }, [state.isLoading]);
+
+  return {
+    ...state,
+    submitPrompt,
+    abort,
+  };
+}

@@ -94,3 +94,26 @@ export interface PlutonCopilotPromptOptions {
   attachments?: MessageOptions['attachments'];
   onDelta?: (delta: string) => void;
 }
+
+export interface PlutonCopilotToolExecution {
+  id: string;
+  name: string;
+  arguments?: Record<string, unknown>;
+  output?: string;
+  result?: unknown;
+  error?: string;
+  progress?: string;
+  status: 'running' | 'completed' | 'failed';
+}
+
+/** copilot chat message for UI */
+export interface PlutonCopilotChatMessage {
+  id: number;
+  sdkMessageId?: string;
+  role: 'user' | 'assistant';
+  content: string;
+  reasoning?: string;
+  intent?: string;
+  tools?: PlutonCopilotToolExecution[];
+  status: 'streaming' | 'completed' | 'error';
+}
