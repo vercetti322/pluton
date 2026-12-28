@@ -99,6 +99,8 @@ export function useCopilotSession() {
                     sdkMessageId: event.data.messageId,
                     content: event.data.content,
                     reasoning: event.data.reasoningText ?? message.reasoning,
+                    model: event.data.model,
+                    outputTokens: event.data.outputTokens,
                   }
                 : message,
             );

@@ -1,26 +1,25 @@
 import { useState } from 'react';
-import { THEME } from '../../../../theme';
+import { useRenderer } from '@opentui/react';
+import { THEME, getSyntaxStyle } from '../../../../theme';
 
 interface ThinkingBlockProps {
   content: string;
+  streaming?: boolean;
 }
 
-export function ThinkingBlock({ content }: Readonly<ThinkingBlockProps>) {
-  const [expanded, setExpanded] = useState(false);
+export function ThinkingBlock({
+  content,
+  streaming = false,
+}: Readonly<ThinkingBlockProps>) {
+  const renderer = useRenderer();
+  const [userChoice, setUserChoice] = useState<boolean | null>(null);
+  const expanded = userChoice; // open while thinking
 
   return (
-    <box
-      width="100%"
-      paddingX={5}
-      flexDirection="column"
-      gap={1}
-    >
-      <box
-        flexDirection="row"
-        onMouseDown={() => setExpanded((value) => !value)}
-      >
+    <box width="100%" paddingX={5} flexDirection="column" gap={1}>
+      <box flexDirection="row" onMouseUp={() => setUserChoice(!expanded)}>
         <text fg={THEME.colors.mutedForeground}>
-          {expanded ? '▾' : '▸'} Thinking...
+          {expanded ? '▾' : '▸'} {streaming ? 'Thinking...' : 'Thought'}
         </text>
       </box>
       {expanded && (
@@ -29,7 +28,14 @@ export function ThinkingBlock({ content }: Readonly<ThinkingBlockProps>) {
           border={['left']}
           borderColor={THEME.colors.mutedForeground}
         >
-          <text fg={THEME.colors.mutedForeground}>{content}</text>
+          <markdown
+            width="100%"
+            content={content}
+            streaming={streaming}
+            syntaxStyle={getSyntaxStyle(renderer)}
+            fg={THEME.colors.mutedForeground}
+            conceal
+          />
         </box>
       )}
     </box>

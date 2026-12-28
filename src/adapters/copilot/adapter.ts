@@ -11,7 +11,7 @@ import type {
  * Pluton's class for adapting Copilot SDK API's
  */
 export class PlutonCopilotSessionAdapter {
-  private pendingTurn?: Promise<void>;
+  private pendingTurn?: ReturnType<CopilotSession['sendAndWait']>;
 
   constructor(
     private readonly sdkSession: CopilotSession,
@@ -27,14 +27,6 @@ export class PlutonCopilotSessionAdapter {
    * @param options text prompt and optional attachments
    */
   async prompt(options: PlutonCopilotPromptOptions): Promise<void> {
-    const unsubscribe = options.onDelta
-      ? this.subscribe((event) => {
-          if (event.type === 'assistant.message_delta') {
-            options.onDelta?.(event.data.deltaContent);
-          }
-        })
-      : undefined;
-
     const turn = this.sdkSession
       .sendAndWait({
         prompt: options.prompt,
@@ -43,12 +35,9 @@ export class PlutonCopilotSessionAdapter {
       .then(() => undefined);
 
     this.pendingTurn = turn;
-
     try {
       await turn;
     } finally {
-      unsubscribe?.();
-
       if (this.pendingTurn === turn) {
         this.pendingTurn = undefined;
       }

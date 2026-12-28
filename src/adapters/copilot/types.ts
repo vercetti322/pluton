@@ -113,6 +113,8 @@ export interface PlutonCopilotChatMessage {
   role: 'user' | 'assistant';
   content: string;
   reasoning?: string;
+  model?: string;
+  outputTokens?: number;
   intent?: string;
   tools?: PlutonCopilotToolExecution[];
   status: 'streaming' | 'completed' | 'error';

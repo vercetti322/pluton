@@ -30,6 +30,7 @@ export function ChatPage() {
         flexGrow={1}
         scrollY
         stickyScroll
+        marginBottom={1}
         verticalScrollbarOptions={{ visible: false }}
       >
         <box width="100%" flexDirection="column" gap={1} paddingTop={1}>
@@ -39,7 +40,10 @@ export function ChatPage() {
             ) : (
               <box key={message.id} width="100%" flexDirection="column" gap={1}>
                 {message.reasoning && (
-                  <ThinkingBlock content={message.reasoning} />
+                  <ThinkingBlock
+                    content={message.reasoning}
+                    streaming={message.status === 'streaming'}
+                  />
                 )}
                 {!!message.tools?.length && (
                   <box width="100%" flexDirection="column" gap={1}>
@@ -52,6 +56,8 @@ export function ChatPage() {
                   <AssistantMessage
                     streaming={message.status === 'streaming'}
                     content={message.content}
+                    outputTokens={message.outputTokens}
+                    model={message.model}
                   />
                 )}
                 {message.status === 'streaming' &&
