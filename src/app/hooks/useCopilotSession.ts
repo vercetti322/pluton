@@ -12,6 +12,13 @@ interface PlutonCopilotSessionState {
   isLoading: boolean;
   isReady: boolean;
   error: string | null;
+  activity?: string | null;
+  usage?: unknown;
+  usageInfo?: unknown;
+  context?: unknown;
+  title?: string;
+  model?: string;
+  thinkingLevel?: string;
 }
 
 export function useCopilotSession() {
@@ -91,8 +98,7 @@ export function useCopilotSession() {
                     ...message,
                     sdkMessageId: event.data.messageId,
                     content: event.data.content,
-                    reasoning: event.data.reasoningText,
-                    status: 'completed',
+                    reasoning: event.data.reasoningText ?? message.reasoning,
                   }
                 : message,
             );
@@ -109,22 +115,92 @@ export function useCopilotSession() {
           }
 
           case 'tool.execution_start': {
+            messages = messages.map((message, index) =>
+              index === assistantIndex
+                ? {
+                    ...message,
+                    tools: [
+                      ...(message.tools ?? []),
+                      {
+                        id: event.data.toolCallId,
+                        name: event.data.toolName,
+                        arguments: event.data.arguments,
+                        status: 'running',
+                      },
+                    ],
+                  }
+                : message,
+            );
+
             return {
               ...current,
+              messages,
               activity: `Running ${event.data.toolName}...`,
             };
           }
 
           case 'tool.execution_progress': {
-            return { ...current, activity: event.data.progressMessage };
+            messages = messages.map((message, index) =>
+              index === assistantIndex
+                ? {
+                    ...message,
+                    tools: (message.tools ?? []).map((tool) =>
+                      tool.id === event.data.toolCallId
+                        ? { ...tool, progress: event.data.progressMessage }
+                        : tool,
+                    ),
+                  }
+                : message,
+            );
+
+            return { ...current, messages, activity: event.data.progressMessage };
           }
 
           case 'tool.shell_output': {
-            return { ...current, activity: 'Executing command...' };
+            messages = messages.map((message, index) =>
+              index === assistantIndex
+                ? {
+                    ...message,
+                    tools: (message.tools ?? []).map((tool) =>
+                      tool.id === event.data.toolCallId
+                        ? {
+                            ...tool,
+                            output: (tool.output ?? '') + event.data.text,
+                          }
+                        : tool,
+                    ),
+                  }
+                : message,
+            );
+
+            return { ...current, messages, activity: 'Executing command...' };
           }
 
           case 'tool.execution_complete': {
-            return { ...current, activity: undefined };
+            const finalOutput =
+              event.data.result?.detailedContent ??
+              event.data.result?.content;
+
+            messages = messages.map((message, index) =>
+              index === assistantIndex
+                ? {
+                    ...message,
+                    tools: (message.tools ?? []).map((tool) =>
+                      tool.id === event.data.toolCallId
+                        ? {
+                            ...tool,
+                            output: finalOutput ?? tool.output,
+                            result: event.data.result,
+                            error: event.data.error?.message,
+                            status: event.data.success ? 'completed' : 'failed',
+                          }
+                        : tool,
+                    ),
+                  }
+                : message,
+            );
+
+            return { ...current, messages, activity: undefined };
           }
 
           case 'assistant.usage': {
