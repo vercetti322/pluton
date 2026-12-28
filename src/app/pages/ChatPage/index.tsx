@@ -2,9 +2,8 @@ import { CopilotPrompt } from './components/CopilotPrompt';
 import { UserMessage } from './components/UserMessage';
 import { AssistantMessage } from './components/AssistantMessage';
 import { ThinkingBlock } from './components/ThinkingBlock';
-import { ShellExecutionBlock } from './components/ShellExecutionBlock';
-import { ToolBlock } from './components/ToolBlock';
 import { KeyHints } from '../../common/KeyHints';
+import { ToolExecution } from './components/ToolExecution';
 import { InfoPanel } from '../../common/InfoPanel';
 import PlutonLogo from '../../common/Logo';
 import { useCopilotSession } from '../../hooks/useCopilotSession';
@@ -42,19 +41,18 @@ export function ChatPage() {
                 {message.reasoning && (
                   <ThinkingBlock content={message.reasoning} />
                 )}
-                {message.tools?.map((execution) =>
-                  execution.name.toLowerCase() === 'bash' ||
-                  execution.name.toLowerCase() === 'shell' ? (
-                    <ShellExecutionBlock
-                      key={execution.id}
-                      execution={execution}
-                    />
-                  ) : (
-                    <ToolBlock key={execution.id} execution={execution} />
-                  ),
+                {!!message.tools?.length && (
+                  <box width="100%" flexDirection="column" gap={1}>
+                    {message.tools.map((execution) => (
+                      <ToolExecution key={execution.id} execution={execution} />
+                    ))}
+                  </box>
                 )}
                 {message.content && (
-                  <AssistantMessage content={message.content} />
+                  <AssistantMessage
+                    streaming={message.status === 'streaming'}
+                    content={message.content}
+                  />
                 )}
                 {message.status === 'streaming' &&
                   !message.content &&

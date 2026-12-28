@@ -124,7 +124,12 @@ export function useCopilotSession() {
                       {
                         id: event.data.toolCallId,
                         name: event.data.toolName,
-                        arguments: event.data.arguments,
+                        arguments:
+                          event.data.arguments &&
+                          typeof event.data.arguments === 'object' &&
+                          !Array.isArray(event.data.arguments)
+                            ? event.data.arguments
+                            : undefined,
                         status: 'running',
                       },
                     ],
@@ -153,7 +158,11 @@ export function useCopilotSession() {
                 : message,
             );
 
-            return { ...current, messages, activity: event.data.progressMessage };
+            return {
+              ...current,
+              messages,
+              activity: event.data.progressMessage,
+            };
           }
 
           case 'tool.shell_output': {
@@ -178,8 +187,7 @@ export function useCopilotSession() {
 
           case 'tool.execution_complete': {
             const finalOutput =
-              event.data.result?.detailedContent ??
-              event.data.result?.content;
+              event.data.result?.detailedContent ?? event.data.result?.content;
 
             messages = messages.map((message, index) =>
               index === assistantIndex
@@ -235,7 +243,7 @@ export function useCopilotSession() {
             return {
               ...current,
               model: event.data.newModel,
-              thinkingLevel: event.data.reasoningEffort,
+              thinkingLevel: event.data.reasoningEffort ?? undefined,
             };
           }
 

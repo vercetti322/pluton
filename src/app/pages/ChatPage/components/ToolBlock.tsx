@@ -1,55 +1,65 @@
+import { useState, type ReactNode } from 'react';
 import { THEME } from '../../../../theme';
 import type { PlutonCopilotToolExecution } from '../../../../adapters/copilot/types';
 
 interface ToolBlockProps {
-  execution: PlutonCopilotToolExecution;
+  icon: string;
+  title: string;
+  meta?: string;
+  status: PlutonCopilotToolExecution['status'];
+  failed?: boolean;
+  defaultOpen?: boolean;
+  children?: ReactNode;
 }
 
-function formatArguments(args?: Record<string, unknown>): string {
-  if (!args || Object.keys(args).length === 0) return '';
-  return Object.entries(args)
-    .map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`)
-    .join(' · ');
-}
+export function ToolBlock({
+  icon,
+  title,
+  meta,
+  status,
+  failed = false,
+  defaultOpen = false,
+  children,
+}: Readonly<ToolBlockProps>) {
+  const [userChoice, setUserChoice] = useState<boolean | null>(null);
+  const open = userChoice ?? (failed || defaultOpen);
+  let label = meta;
+  if (status === 'running') label = 'running';
+  else if (failed) label = meta ?? 'failed';
 
-export function ToolBlock({ execution }: Readonly<ToolBlockProps>) {
   return (
-    <box
-      width="100%"
-      paddingX={5}
-      flexDirection="column"
-      gap={1}
-    >
-      <box flexDirection="row" gap={1}>
-        <text fg={THEME.colors.primary}>Tool</text>
-        <text fg={THEME.colors.foreground}>{execution.name}</text>
-        <text fg={THEME.colors.mutedForeground}>
-          {execution.status === 'running'
-            ? 'running'
-            : execution.status === 'failed'
-              ? 'failed'
-              : 'completed'}
-        </text>
-      </box>
-      {formatArguments(execution.arguments) && (
-        <text fg={THEME.colors.mutedForeground}>
-          {formatArguments(execution.arguments)}
-        </text>
-      )}
-      {execution.progress && (
-        <text fg={THEME.colors.mutedForeground}>{execution.progress}</text>
-      )}
-      {(execution.output || execution.error) && (
-        <box
-          paddingLeft={2}
-          border={['left']}
-          borderColor={THEME.colors.mutedForeground}
-        >
-          <text fg={execution.error ? THEME.colors.error : THEME.colors.mutedForeground}>
-            {execution.error ?? execution.output}
+    <box width="100%" paddingX={2}>
+      <box
+        width="100%"
+        flexDirection="column"
+        paddingX={3}
+        backgroundColor={open ? THEME.colors.surface : THEME.colors.background}
+      >
+        <box flexDirection="row" gap={1} onMouseUp={() => setUserChoice(!open)}>
+          <text flexShrink={0} fg={THEME.colors.mutedForeground}>
+            {open ? '▾' : '▸'}
           </text>
+          <text flexShrink={0} fg={THEME.colors.accent}>
+            {icon}
+          </text>
+          <text flexShrink={1} fg={THEME.colors.foreground}>
+            {title}
+          </text>
+          {label && (
+            <text
+              flexShrink={0}
+              fg={failed ? THEME.colors.error : THEME.colors.mutedForeground}
+            >
+              {label}
+            </text>
+          )}
         </box>
-      )}
+        {open && (
+          <box paddingLeft={2} paddingY={1} flexDirection="column">
+            {children}
+          </box>
+        )}
+      </box>
     </box>
   );
 }
