@@ -130,14 +130,9 @@ export async function deleteSession(id: string): Promise<void> {
  * @param id unique UUID for pluton session
  */
 export async function setActiveSession(id: string): Promise<void> {
-  const session = await getSession(id);
-
-  if (!session) {
-    throw new Error(`Session not found: ${id}`);
-  }
-
-  // update the time stamp of active
-  session.activeAt = Date.now();
+  await updateSession(id, {
+    activeAt: Date.now(),
+  });
 }
 
 export async function getAllAuthStatuses(): Promise<
@@ -169,7 +164,7 @@ export async function getActiveSession(): Promise<PlutonSession | null> {
 }
 
 function getSessionPath(id: string): string {
-  return join(PLUTON_SESSION_PATH, `${id}.jsonl`);
+  return join(PLUTON_SESSION_PATH, `${id}.json`);
 }
 
 async function saveSession(session: PlutonSession): Promise<void> {

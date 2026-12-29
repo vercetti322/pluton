@@ -107,8 +107,8 @@ export async function resumeCopilotSessionRuntime(
   options: ResumeCopilotSessionOptions,
 ): Promise<PlutonCopilotSessionRuntime> {
   const client = await fetchCopilotClient();
-
   const modelId = options.modelId ?? 'fusion';
+
   const fusionTier = options.fusionTier ?? 'standard';
   const cwd = options.cwd ?? process.cwd();
 
@@ -132,9 +132,50 @@ export async function resumeCopilotSessionRuntime(
     },
   });
 
-  return createSessionRuntime(sdkSession, cwd, modelId, fusionTier);
-}
+  try {
+    let accountLogin: string | undefined;
 
+    if (options.accountLogin) {
+      const users = await client.rpc.account.getAllUsers();
+      const account = users.find(
+        (user) => user.authInfo.login === options.accountLogin,
+      );
+
+      if (!account?.selectionId) {
+        throw new Error(
+          `Saved Copilot account "${options.accountLogin}" is unavailable.`,
+        );
+      }
+
+      await sdkSession.rpc.account.setActive({
+        accountId: account.selectionId,
+      });
+
+      const activeAccount = await sdkSession.rpc.account.getActive();
+      if (activeAccount?.login !== options.accountLogin) {
+        throw new Error(
+          `Failed to activate Copilot account "${options.accountLogin}".`,
+        );
+      }
+
+      accountLogin = activeAccount.login;
+    }
+
+    return {
+      ...createSessionRuntime(
+        sdkSession,
+        cwd,
+        modelId,
+        fusionTier,
+        options.thinkingLevel,
+      ),
+      accountLogin,
+    };
+  } catch (error) {
+    await sdkSession.disconnect();
+    throw error;
+  }
+}
 /**
  * Create a new copilot session.
  *

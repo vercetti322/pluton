@@ -65,6 +65,8 @@ export interface CreateCopilotSessionOptions {
 
 export interface ResumeCopilotSessionOptions extends CreateCopilotSessionOptions {
   sessionId: string;
+  accountLogin?: string;
+  thinkingLevel?: PlutonCopilotThinkingLevel;
 }
 
 /** type alias for copilot login options */

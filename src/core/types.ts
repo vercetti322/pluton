@@ -4,6 +4,13 @@ export type PlutonHarness = {
   name: string;
 };
 
+export interface PlutonCopilotSessionMetadata {
+  selectedModelId: string;
+  fusionTier?: string;
+  thinkingLevel?: string;
+  activeLogin?: string;
+}
+
 export type PlutonHarnessId =
   | 'github-copilot'
   | 'openai-codex'
@@ -16,6 +23,9 @@ export interface PlutonSession {
   cwd: string;
   harness: PlutonHarness;
   harnessSessionId?: string;
+  harnessMetadata?: {
+    copilot?: PlutonCopilotSessionMetadata;
+  };
   activeAt: number;
   createdAt: number;
   updatedAt: number;
@@ -29,5 +39,5 @@ export type CreatePlutonSessionInput = {
 };
 
 export type UpdatePlutonSessionInput = Partial<
-  Pick<PlutonSession, 'title' | 'cwd' | 'harnessSessionId'>
+  Pick<PlutonSession, 'title' | 'cwd' | 'harnessSessionId' | 'activeAt'>
 >;
