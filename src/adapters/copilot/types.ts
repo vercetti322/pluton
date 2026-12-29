@@ -115,7 +115,7 @@ export interface PlutonCopilotChatMessage {
   content: string;
   reasoning?: string;
   model?: string;
-  outputTokens?: number;
+  durationMs?: number;
   tools?: PlutonCopilotToolExecution[];
   status: 'streaming' | 'completed' | 'error';
 }
