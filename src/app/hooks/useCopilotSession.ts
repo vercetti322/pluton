@@ -150,6 +150,26 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
     }
   }, []);
 
+  const refreshContext = useCallback(async () => {
+    const session = sessionRef.current;
+    if (!session) return;
+
+    try {
+      const { contextInfo } = await session.getContextInfo();
+      if (!contextInfo) return;
+
+      setState((current) => ({
+        ...current,
+        context: {
+          currentTokens: contextInfo.totalTokens,
+          tokenLimit: contextInfo.limit,
+        },
+      }));
+    } catch {
+      // Context information is supplemental; keep the last known value on failure.
+    }
+  }, []);
+
   const handleCopilotSessionEvents = useCallback(
     (event: PlutonCopilotSessionEvent) => {
       if (event.type === 'assistant.turn_start' && !event.agentId) {
@@ -158,6 +178,7 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
 
       if (event.type === 'session.idle') {
         void refreshUsage();
+        void refreshContext();
       }
 
       const turnDurationMs =
@@ -413,20 +434,21 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
         }
       });
     },
-    [refreshUsage],
+    [refreshContext, refreshUsage],
   );
 
   useEffect(() => {
     sessionRef.current = startup.runtime.session;
     modelCatalogRef.current = startup.catalog.models;
     void refreshUsage();
+    void refreshContext();
     const unsubscribe = subscribeStartupEvents(handleCopilotSessionEvents);
 
     return () => {
       unsubscribe();
       sessionRef.current = null;
     };
-  }, [handleCopilotSessionEvents, startup]);
+  }, [handleCopilotSessionEvents, refreshContext, refreshUsage, startup]);
 
 
   const submitPrompt = useCallback(
