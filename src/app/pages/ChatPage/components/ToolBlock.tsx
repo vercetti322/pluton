@@ -29,12 +29,7 @@ export function ToolBlock({
 
   return (
     <box width="100%" paddingX={2}>
-      <box
-        width="100%"
-        flexDirection="column"
-        paddingX={3}
-        backgroundColor={open ? THEME.colors.surface : THEME.colors.background}
-      >
+      <box width="100%" flexDirection="column" paddingX={3}>
         <box flexDirection="row" gap={1} onMouseUp={() => setUserChoice(!open)}>
           <text flexShrink={0} fg={THEME.colors.mutedForeground}>
             {open ? '▾' : '▸'}
@@ -55,7 +50,13 @@ export function ToolBlock({
           )}
         </box>
         {open && (
-          <box paddingLeft={2} paddingY={1} flexDirection="column">
+          <box
+            paddingLeft={2}
+            paddingY={1}
+            flexDirection="column"
+            border={['left']}
+            borderColor={THEME.colors.mutedForeground}
+          >
             {children}
           </box>
         )}
