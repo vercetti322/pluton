@@ -8,12 +8,10 @@ import {
   ResumeCopilotSessionOptions,
   PlutonCopilotThinkingLevel,
 } from './types';
-import { COPILOT_HOME, PLUTON_HOME } from '../../core/constants';
+import { COPILOT_HOME } from '../../core/constants';
 import { RuntimeConnection, CopilotClient } from '@microsoft/copilot-sdk';
 import { PlutonCopilotSessionAdapter } from './adapter';
 import { getAuthenticatedAccountId } from './auth';
-import { appendFile, mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
 
 /** Copilot Client singleton */
 let copilotClient: PlutonCopilotClient | undefined;
@@ -99,62 +97,6 @@ export async function getCopilotModelCatalog(): Promise<PlutonCopilotModelCatalo
   };
 }
 
-const COPILOT_RESUME_DIAGNOSTICS_PATH = join(
-  PLUTON_HOME,
-  'copilot-resume-diagnostics.log',
-);
-
-function sanitizeDiagnosticMessage(message: string): string {
-  return message
-    .replace(/Bearer\s+[^\s"'\x60]+/gi, 'Bearer [REDACTED]')
-    .replace(/gh[pousr]_[A-Za-z0-9_]{20,}/g, '[REDACTED_GITHUB_TOKEN]')
-    .replace(/github_pat_[A-Za-z0-9_]{20,}/g, '[REDACTED_GITHUB_TOKEN]')
-    .slice(0, 500);
-}
-
-async function writeCopilotResumeDiagnostic(
-  event: string,
-  details: Record<string, unknown> = {},
-): Promise<void> {
-  try {
-    await mkdir(PLUTON_HOME, { recursive: true });
-    await appendFile(
-      COPILOT_RESUME_DIAGNOSTICS_PATH,
-      `${JSON.stringify({
-        timestamp: new Date().toISOString(),
-        event,
-        ...details,
-      })}\n`,
-      'utf8',
-    );
-  } catch {
-    // Diagnostics must never change session resume behavior.
-  }
-}
-
-function getDiagnosticError(error: unknown): {
-  name: string;
-  message: string;
-} {
-  const name =
-    error instanceof Error
-      ? error.name
-      : typeof error === 'object' && error !== null && 'name' in error
-        ? String(error.name)
-        : 'UnknownError';
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === 'object' && error !== null && 'message' in error
-        ? String(error.message)
-        : String(error);
-
-  return {
-    name: sanitizeDiagnosticMessage(name),
-    message: sanitizeDiagnosticMessage(message),
-  };
-}
-
 /**
  * Resume an existing copilot session.
  *
@@ -169,30 +111,6 @@ export async function resumeCopilotSessionRuntime(
 
   const fusionTier = options.fusionTier ?? 'standard';
   const cwd = options.cwd ?? process.cwd();
-
-  await writeCopilotResumeDiagnostic('resume.begin', {
-    modelId,
-    fusionTier,
-    savedLoginConfigured: Boolean(options.accountLogin),
-  });
-
-  try {
-    const accounts = await client.rpc.account.list();
-    await writeCopilotResumeDiagnostic('resume.accounts', {
-      accountCount: accounts.length,
-      savedLoginMatchCount: options.accountLogin
-        ? accounts.filter((account) => account.login === options.accountLogin).length
-        : null,
-      accounts: accounts.map((account) => ({
-        kind: account.kind,
-        health: account.health ?? null,
-      })),
-    });
-  } catch (error) {
-    await writeCopilotResumeDiagnostic('resume.account-list.failed', {
-      error: getDiagnosticError(error),
-    });
-  }
 
   let sdkSession: Awaited<ReturnType<typeof client.resumeSession>>;
   try {
@@ -216,11 +134,7 @@ export async function resumeCopilotSessionRuntime(
         mode: 'allow-all',
       },
     });
-    await writeCopilotResumeDiagnostic('resume.sdk-succeeded');
   } catch (error) {
-    await writeCopilotResumeDiagnostic('resume.sdk-failed', {
-      error: getDiagnosticError(error),
-    });
     throw error;
   }
 
