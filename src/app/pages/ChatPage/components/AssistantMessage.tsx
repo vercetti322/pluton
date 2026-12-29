@@ -5,13 +5,13 @@ interface AssistantMessageProps {
   content: string;
   model?: string;
   streaming?: boolean;
-  outputTokens?: number;
+  durationMs?: number;
 }
 
 export function AssistantMessage({
   content,
   model,
-  outputTokens,
+  durationMs,
   streaming = false,
 }: Readonly<AssistantMessageProps>) {
   const renderer = useRenderer();
@@ -27,11 +27,11 @@ export function AssistantMessage({
         conceal
       />
 
-      {!streaming && model && (
+      {!streaming && model && durationMs !== undefined && (
         <box flexDirection="row" gap={2}>
           <text fg={THEME.colors.mutedForeground}>{model}</text>
           <text fg={THEME.colors.mutedForeground}>·</text>
-          <text fg={THEME.colors.mutedForeground}>{outputTokens} tokens</text>
+          <text fg={THEME.colors.mutedForeground}>{durationMs}ms</text>
         </box>
       )}
     </box>
