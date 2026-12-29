@@ -19,7 +19,7 @@ export function ThinkingBlock({
     <box width="100%" paddingX={5} flexDirection="column" gap={1}>
       <box flexDirection="row" onMouseUp={() => setUserChoice(!expanded)}>
         <text fg={THEME.colors.mutedForeground}>
-          {expanded ? '▾' : '▸'} {streaming ? 'Thinking...' : 'Thought'}
+          {expanded ? '▾' : '▸'} Thought
         </text>
       </box>
       {expanded && (
