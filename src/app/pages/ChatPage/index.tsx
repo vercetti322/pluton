@@ -18,6 +18,8 @@ export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
     thinkingLevel,
     fusionTier,
     accountLogin,
+    aiCredits,
+    context,
   } = useCopilotSession(startup);
   return (
     <box width="100%" height="100%" flexDirection="column">
@@ -64,7 +66,7 @@ export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
                   <AssistantMessage
                     streaming={message.status === 'streaming'}
                     content={message.content}
-                    outputTokens={message.outputTokens}
+                    durationMs={message.durationMs}
                     model={message.model}
                   />
                 )}
@@ -98,7 +100,17 @@ export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
         justifyContent="space-between"
         flexShrink={0}
       >
-        <KeyHints hints={['ctrl + p for commands', '$10.54', '400k (20%)']} />
+        <KeyHints
+          hints={[
+            'ctrl + p for commands',
+            ...(aiCredits !== undefined
+              ? [`AI credits: ${aiCredits.toFixed(3)}`]
+              : []),
+            ...(context && context.tokenLimit > 0
+              ? [`Context: ${Math.round((context.currentTokens / context.tokenLimit) * 100)}% of ${Math.round(context.tokenLimit / 1000)}k`]
+              : []),
+          ]}
+        />
         <InfoPanel />
       </box>
     </box>
