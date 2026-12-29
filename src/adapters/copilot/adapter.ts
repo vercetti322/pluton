@@ -50,36 +50,93 @@ export class PlutonCopilotSessionAdapter {
    */
   async getMessages(): Promise<PlutonCopilotMessage[]> {
     const events = await this.sdkSession.getEvents();
+    const messages: PlutonCopilotMessage[] = [];
+    const toolMessageIndexes = new Map<string, number>();
 
-    return events.flatMap((event): PlutonCopilotMessage[] => {
+    for (const event of events) {
       if (event.type === 'user.message') {
-        return [
-          {
-            id: event.data.messageId ?? event.id,
-            role: 'user' as const,
-            content: event.data.content,
-            timestamp: event.timestamp,
-            attachments: event.data.attachments,
-          },
-        ];
+        messages.push({
+          id: event.data.messageId ?? event.id,
+          role: 'user',
+          content: event.data.content,
+          timestamp: event.timestamp,
+          attachments: event.data.attachments,
+        });
+        continue;
       }
 
       if (event.type === 'assistant.message') {
-        return [
-          {
-            id: event.data.messageId,
-            role: 'assistant' as const,
-            content: event.data.content,
-            timestamp: event.timestamp,
-            reasoning: event.data.reasoningText,
-            model: event.data.model,
-            toolRequests: event.data.toolRequests,
-          },
-        ];
+        messages.push({
+          id: event.data.messageId,
+          role: 'assistant',
+          content: event.data.content,
+          timestamp: event.timestamp,
+          reasoning: event.data.reasoningText,
+          model: event.data.model,
+          toolRequests: event.data.toolRequests,
+        });
+        continue;
       }
 
-      return [];
-    });
+      if (event.type === 'tool.execution_start') {
+        const messageIndex = messages.findLastIndex(
+          (message) => message.role === 'assistant',
+        );
+        if (messageIndex === -1) continue;
+
+        const tool = {
+          id: event.data.toolCallId,
+          name: event.data.toolName,
+          arguments:
+            event.data.arguments &&
+            typeof event.data.arguments === 'object' &&
+            !Array.isArray(event.data.arguments)
+              ? event.data.arguments
+              : undefined,
+          status: 'running' as const,
+        };
+
+        messages[messageIndex].tools = [
+          ...(messages[messageIndex].tools ?? []),
+          tool,
+        ];
+        toolMessageIndexes.set(event.data.toolCallId, messageIndex);
+        continue;
+      }
+
+      if (event.type === 'tool.execution_complete') {
+        const messageIndex = toolMessageIndexes.get(event.data.toolCallId);
+        if (messageIndex === undefined) continue;
+
+        const finalOutput =
+          event.data.result?.detailedContent ?? event.data.result?.content;
+
+        messages[messageIndex].tools = (messages[messageIndex].tools ?? []).map(
+          (tool) =>
+            tool.id === event.data.toolCallId
+              ? {
+                  ...tool,
+                  output: finalOutput ?? tool.output,
+                  result: event.data.result,
+                  error: event.data.error?.message,
+                  status: event.data.success ? 'completed' : 'failed',
+                }
+              : tool,
+        );
+      }
+    }
+
+    // A tool still marked running in the event log did not complete before
+    // the session was persisted or interrupted. Never restore it as active.
+    for (const message of messages) {
+      message.tools = message.tools?.map((tool) =>
+        tool.status === 'running'
+          ? { ...tool, status: 'failed', error: tool.error ?? 'Execution did not complete.' }
+          : tool,
+      );
+    }
+
+    return messages;
   }
 
   async setModel(model: string): Promise<void> {
