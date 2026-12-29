@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+import type { ScrollBoxRenderable } from '@opentui/core';
 import { CopilotPrompt } from './components/CopilotPrompt';
 import { UserMessage } from './components/UserMessage';
 import { AssistantMessage } from './components/AssistantMessage';
@@ -9,7 +11,14 @@ import PlutonLogo from '../../common/Logo';
 import { useCopilotSession } from '../../hooks/useCopilotSession';
 import type { CopilotReadyStartup } from '../../startup';
 
-export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
+export function ChatPage({
+  startup,
+  terminalWidth,
+}: {
+  startup: CopilotReadyStartup;
+  terminalWidth: number;
+}) {
+  const transcriptRef = useRef<ScrollBoxRenderable>(null);
   const {
     messages,
     submitPrompt,
@@ -22,6 +31,12 @@ export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
     aiCreditsStatus,
     context,
   } = useCopilotSession(startup);
+
+  const handleSubmit = (value: string) => {
+    transcriptRef.current?.scrollTo(Infinity);
+    submitPrompt(value);
+  };
+
   return (
     <box width="100%" height="100%" flexDirection="column">
       {messages.length === 0 && (
@@ -37,10 +52,14 @@ export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
       )}
 
       <scrollbox
+        ref={transcriptRef}
         width="100%"
         flexGrow={1}
+        flexBasis={0}
+        minHeight={0}
         scrollY
         stickyScroll
+        stickyStart="bottom"
         marginBottom={1}
         verticalScrollbarOptions={{ visible: false }}
       >
@@ -59,7 +78,11 @@ export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
                 {!!message.tools?.length && (
                   <box width="100%" flexDirection="column" gap={1}>
                     {message.tools.map((execution) => (
-                      <ToolExecution key={execution.id} execution={execution} />
+                      <ToolExecution
+                        key={execution.id}
+                        execution={execution}
+                        terminalWidth={terminalWidth}
+                      />
                     ))}
                   </box>
                 )}
@@ -84,7 +107,7 @@ export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
 
       <box paddingRight={1} flexShrink={0}>
         <CopilotPrompt
-          onSubmit={submitPrompt}
+          onSubmit={handleSubmit}
           selectedModel={selectedModel ?? '...'}
           thinkingLevel={thinkingLevel}
           fusionTier={
