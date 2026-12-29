@@ -1,11 +1,10 @@
 import { useTerminalDimensions } from '@opentui/react';
 import { ChatPage } from './pages/ChatPage';
 import { ResizePage } from './pages/ResizePage';
-import { PlutonHarnessId } from '../core/types';
 import { StartPage } from './pages/StartPage';
 import { useCallback, useState } from 'react';
 import { SUPPORTED_HARNESSES } from '../core/constants';
-import { CopilotStartup, initializeStartup } from './startup';
+import { CopilotReadyStartup, CopilotStartup, initializeStartup } from './startup';
 
 const MIN_WIDTH = 60;
 const WIDE_WIDTH = 95;
@@ -39,8 +38,8 @@ export function App({ initialStartup }: { initialStartup: CopilotStartup }) {
     );
   }
 
-  if (hasConfiguredHarness && startup.runtime) {
-    return <ChatPage startup={startup} />;
+  if (hasConfiguredHarness && startup.runtime && startup.currentModel && startup.plutonSession) {
+    return <ChatPage startup={startup as CopilotReadyStartup} />;
   }
 
   return (
