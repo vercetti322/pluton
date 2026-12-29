@@ -127,6 +127,10 @@ export class PlutonCopilotSessionAdapter {
     await this.sdkSession.rpc.history.compact();
   }
 
+  async getUsageMetrics() {
+    return this.sdkSession.rpc.usage.getMetrics();
+  }
+
   async getAllTools(): Promise<PlutonCopilotToolMetadata[]> {
     const metadata = await this.sdkSession.rpc.tools.getCurrentMetadata();
     return metadata.tools ?? [];
