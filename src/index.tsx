@@ -2,16 +2,23 @@
 import { createCliRenderer } from '@opentui/core';
 import { createRoot } from '@opentui/react';
 import { App } from './app/App';
+import { initializeStartup } from './app/startup';
 import { THEME } from './theme';
 
-// Handle CLI arguments before starting the application
 if (process.argv.includes('--version') || process.argv.includes('-v')) {
-  const pkg = await Bun.file(
-    new URL('../package.json', import.meta.url),
-  ).json();
-
+  const pkg = await Bun.file(new URL('../package.json', import.meta.url)).json();
   console.log(`Pluton v${pkg.version}`);
   process.exit(0);
+}
+
+let startup;
+try {
+  startup = await initializeStartup();
+} catch (error) {
+  startup = {
+    authStatuses: {},
+    error: error instanceof Error ? error.message : 'Failed to initialize Pluton.',
+  };
 }
 
 const renderer = await createCliRenderer({
@@ -20,4 +27,4 @@ const renderer = await createCliRenderer({
   onDestroy: () => process.exit(0),
 });
 
-createRoot(renderer).render(<App />);
+createRoot(renderer).render(<App initialStartup={startup} />);
