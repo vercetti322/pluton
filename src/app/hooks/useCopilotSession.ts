@@ -395,12 +395,12 @@ export function useCopilotSession() {
     };
 
     const resumeRuntime = async (
-      cwd: string,
       activeSession: PlutonSession,
+      sessionId: string,
     ) => {
       const copilotMetadata = activeSession.harnessMetadata?.copilot;
       const resumedRuntime = await resumeCopilotSessionRuntime({
-        sessionId: activeSession.harnessSessionId!,
+        sessionId,
         cwd: activeSession.cwd,
         modelId: copilotMetadata?.selectedModelId,
         fusionTier: copilotMetadata?.fusionTier as
@@ -457,12 +457,14 @@ export function useCopilotSession() {
       cwd: string,
       activeSession: Awaited<ReturnType<typeof getActiveSession>>,
     ) => {
+      const sessionId = activeSession?.harnessSessionId;
+
       if (
         activeSession?.harness.id === 'github-copilot' &&
-        activeSession.harnessSessionId &&
+        sessionId &&
         activeSession.cwd === cwd
       ) {
-        return resumeRuntime(cwd, activeSession);
+        return resumeRuntime(activeSession, sessionId);
       }
 
       return createRuntime(cwd);
