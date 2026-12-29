@@ -50,6 +50,7 @@ export type PlutonCopilotSdkSession = CopilotSession;
 export type PlutonCopilotSessionRuntime = {
   cwd: string;
   sessionId: string;
+  accountLogin?: string;
   session: PlutonCopilotSessionAdapter;
   dispose(): Promise<void>;
 };

@@ -9,8 +9,15 @@ import PlutonLogo from '../../common/Logo';
 import { useCopilotSession } from '../../hooks/useCopilotSession';
 
 export function ChatPage() {
-  const { messages, submitPrompt, usage, error } = useCopilotSession();
-
+  const {
+    messages,
+    submitPrompt,
+    error,
+    model,
+    thinkingLevel,
+    fusionTier,
+    accountLogin,
+  } = useCopilotSession();
   return (
     <box width="100%" height="100%" flexDirection="column">
       {messages.length === 0 && (
@@ -80,7 +87,7 @@ export function ChatPage() {
       </scrollbox>
 
       <box paddingRight={1} flexShrink={0}>
-        <CopilotPrompt onSubmit={submitPrompt} />
+        <CopilotPrompt model={} onSubmit={submitPrompt} />
       </box>
 
       <box

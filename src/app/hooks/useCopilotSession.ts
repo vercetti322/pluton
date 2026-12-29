@@ -14,6 +14,8 @@ interface PlutonCopilotSessionState {
   error: string | null;
   activity?: string | null;
   usage?: unknown;
+  accountLogin?: string;
+  selectedModel?: string;
   usageInfo?: unknown;
   context?: unknown;
   title?: string;
@@ -297,6 +299,7 @@ export function useCopilotSession() {
           ...current,
           isReady: true,
           error: null,
+          accountLogin: runtime.accountLogin,
         }));
       } catch (error) {
         if (!mounted) return;

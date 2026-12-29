@@ -11,7 +11,21 @@ const PROMPT_KEY_BINDINGS: TextareaOptions['keyBindings'] = [
   { name: 'return', shift: true, action: 'newline' },
 ];
 
-export function CopilotPrompt({ onSubmit }: Readonly<CopilotPromptProps>) {
+interface CopilotPromptProps {
+  onSubmit: (value: string) => void;
+  model: string;
+  thinkingLevel?: string;
+  fusionTier?: string;
+  accountLogin?: string;
+}
+
+export function CopilotPrompt({
+  onSubmit,
+  model,
+  thinkingLevel,
+  fusionTier,
+  accountLogin,
+}: Readonly<CopilotPromptProps>) {
   const textareaRef = useRef<TextareaRenderable>(null);
 
   const handleSubmit = () => {
@@ -59,11 +73,30 @@ export function CopilotPrompt({ onSubmit }: Readonly<CopilotPromptProps>) {
             # Files · Directories · Attach image
           </text>
           <box flexDirection="row" alignItems="center" gap={1}>
-            <text fg={THEME.colors.primary}>Github Copilot</text>
-            <text fg={THEME.colors.mutedForeground}>·</text>
-            <text fg={THEME.colors.foreground}>Copilot Fusion</text>
-            <text fg={THEME.colors.mutedForeground}>·</text>
-            <text fg={THEME.colors.mutedForeground}>Max</text>
+            <box flexDirection="row" alignItems="center" gap={1}>
+              {accountLogin && (
+                <>
+                  <text fg={THEME.colors.primary}>{accountLogin}</text>
+                  <text fg={THEME.colors.mutedForeground}>·</text>
+                </>
+              )}
+
+              <text fg={THEME.colors.foreground}>{model}</text>
+
+              {thinkingLevel && (
+                <>
+                  <text fg={THEME.colors.mutedForeground}>·</text>
+                  <text fg={THEME.colors.mutedForeground}>{thinkingLevel}</text>
+                </>
+              )}
+
+              {fusionTier && (
+                <>
+                  <text fg={THEME.colors.mutedForeground}>·</text>
+                  <text fg={THEME.colors.mutedForeground}>{fusionTier}</text>
+                </>
+              )}
+            </box>
           </box>
         </box>
       </box>

@@ -162,14 +162,14 @@ export async function createCopilotSessionRuntime(
   });
 
   try {
-    // Explicitly activate the account completed during sign-in.
     const accountId = getAuthenticatedAccountId();
+    let accountLogin: string | undefined;
 
     if (accountId) {
       await sdkSession.rpc.account.setActive({ accountId });
 
-      // Verify that the requested account is actually active.
       const activeAccount = await sdkSession.rpc.account.getActive();
+      accountLogin = activeAccount?.login;
 
       if (activeAccount?.accountId !== accountId) {
         throw new Error(
@@ -178,13 +178,13 @@ export async function createCopilotSessionRuntime(
       }
     }
 
-    // Resolve the model only after account activation.
     await sdkSession.setModel(model, { fusionTier });
 
-    // Return the existing Pluton session adapter.
-    return createSessionRuntime(sdkSession, options.cwd, model, fusionTier);
+    return {
+      ...createSessionRuntime(sdkSession, options.cwd, model, fusionTier),
+      accountLogin,
+    };
   } catch (error) {
-    // Avoid leaving a partially initialized session behind.
     await sdkSession.disconnect();
     throw error;
   }
