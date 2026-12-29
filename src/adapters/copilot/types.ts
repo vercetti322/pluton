@@ -87,6 +87,7 @@ export interface PlutonCopilotMessage {
   reasoning?: string;
   model?: string;
   toolRequests?: AssistantMessageToolRequest[];
+  tools?: PlutonCopilotToolExecution[];
   attachments?: Attachment[];
 }
 
