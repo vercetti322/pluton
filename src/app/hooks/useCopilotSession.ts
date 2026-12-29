@@ -377,103 +377,60 @@ export function useCopilotSession() {
 
   useEffect(() => {
     let mounted = true;
-    let dispose: (() => Promise<void>) | undefined;
+    let runtime: PlutonCopilotSessionRuntime | undefined;
+    let disposed = false;
+
+    const disposeRuntime = async () => {
+      if (runtime && !disposed) {
+        disposed = true;
+        await runtime.session.dispose();
+      }
+    };
+
+    const isUnmounted = async () => {
+      if (mounted) return false;
+
+      await disposeRuntime();
+      return true;
+    };
 
     const initialize = async () => {
       try {
         const cwd = process.cwd();
         const activeSession = await getActiveSession();
 
-        let runtime: PlutonCopilotSessionRuntime;
-        let plutonSession: PlutonSession;
+        const runtimeResult = await init(cwd, activeSession);
+        if (!runtimeResult || (await isUnmounted())) return;
 
-        const copilotMetadata = activeSession?.harnessMetadata?.copilot;
-        if (
-          activeSession?.harness.id === 'github-copilot' &&
-          activeSession.harnessSessionId &&
-          activeSession.cwd === cwd
-        ) {
-          // Resume existing session
-          runtime = await resumeCopilotSessionRuntime({
-            sessionId: activeSession.harnessSessionId,
-            cwd: activeSession.cwd,
-            modelId: copilotMetadata?.selectedModelId,
-            fusionTier: copilotMetadata?.fusionTier as
-              | PlutonCopilotFusionTierId
-              | undefined,
-            thinkingLevel: copilotMetadata?.thinkingLevel as
-              | PlutonCopilotThinkingLevel
-              | undefined,
-            accountLogin: copilotMetadata?.activeLogin,
-            onEvent: handleCopilotSessionEvents,
-          });
+        const { runtime: initializedRuntime, plutonSession } = runtimeResult;
 
-          plutonSession = activeSession;
-          await setActiveSession(activeSession.id);
-        } else {
-          // Create new session
-          runtime = await createCopilotSessionRuntime({
-            cwd,
-            onEvent: handleCopilotSessionEvents,
-          });
-          const currentModel = runtime.session.getCurrentModel();
+        const currentModel = initializedRuntime.session.getCurrentModel();
 
-          plutonSession = await createSession({
-            cwd,
-            harness: SUPPORTED_HARNESSES.find(
-              (harness) => harness.id === 'github-copilot',
-            )!,
-            harnessSessionId: runtime.sessionId,
-            harnessMetadata: {
-              copilot: {
-                selectedModelId: currentModel.id,
-                fusionTier: currentModel.fusionTier,
-                thinkingLevel: runtime.session.getThinkingLevel(),
-                activeLogin: runtime.accountLogin,
-              },
-            },
-          });
-        }
-
-        const currentModel = runtime.session.getCurrentModel();
-        // restore the previous conversation messages (if resumed)
-        const restoredMessages = (await runtime.session.getMessages()).map(
+        const restoredMessages = (
+          await initializedRuntime.session.getMessages()
+        ).map(
           (message): PlutonCopilotChatMessage => ({
             ...message,
-            id: message.id,
             status: 'completed',
           }),
         );
 
-        if (!mounted) {
-          await runtime.session.dispose();
-          return;
-        }
+        if (await isUnmounted()) return;
 
         const catalog = await getCopilotModelCatalog();
+        if (await isUnmounted()) return;
+
         modelCatalogRef.current = catalog.models;
+        sessionRef.current = initializedRuntime.session;
 
-        sessionRef.current = runtime.session;
-        dispose = () => runtime.session.dispose();
-
-        setState((current) => ({
-          ...current,
-          isReady: true,
-          error: null,
-          messages: restoredMessages,
-          accountLogin: runtime.accountLogin,
-          selectedModel:
-            currentModel.id === 'fusion'
-              ? 'Copilot Fusion'
-              : (modelCatalogRef.current.find(
-                  (model) => model.id === currentModel.id,
-                )?.name ?? currentModel.id),
-          fusionTier:
-            currentModel.id === 'fusion' ? currentModel.fusionTier : undefined,
-          thinkingLevel: runtime.session.getThinkingLevel(),
+        setReadyState(
+          initializedRuntime,
           plutonSession,
-        }));
+          currentModel,
+          restoredMessages,
+        );
       } catch (error) {
+        await disposeRuntime();
         if (!mounted) return;
 
         setState((current) => ({
@@ -488,11 +445,10 @@ export function useCopilotSession() {
     };
 
     void initialize();
+
     return () => {
       mounted = false;
-      if (dispose) {
-        void dispose();
-      }
+      void disposeRuntime();
       sessionRef.current = null;
     };
   }, [handleCopilotSessionEvents]);
