@@ -18,6 +18,7 @@ import {
   createSession,
   getActiveSession,
   setActiveSession,
+  updateSession,
 } from '../../core/api';
 
 import { SUPPORTED_HARNESSES } from '../../core/constants';
@@ -54,28 +55,52 @@ export function useCopilotSession() {
     plutonSession: null,
   });
 
-  const selectModel = useCallback(async (model: string) => {
-    const session = sessionRef.current;
+  const selectModel = useCallback(
+    async (model: string) => {
+      const session = sessionRef.current;
 
-    if (!session) {
-      throw new Error('Copilot session is not ready.');
-    }
+      if (!session) {
+        throw new Error('Copilot session is not ready.');
+      }
 
-    await session.setModel(model);
-    const currentModel = session.getCurrentModel();
+      await session.setModel(model);
+      const currentModel = session.getCurrentModel();
 
-    setState((current) => ({
-      ...current,
-      selectedModel:
-        currentModel.id === 'fusion'
-          ? 'Copilot Fusion'
-          : (modelCatalogRef.current.find(
-              (model) => model.id === currentModel.id,
-            )?.name ?? currentModel.id),
-      fusionTier:
-        currentModel.id === 'fusion' ? currentModel.fusionTier : undefined,
-    }));
-  }, []);
+      // Persist the selected model in Pluton session metadata
+      const plutonSession = state.plutonSession;
+
+      if (plutonSession) {
+        const updatedSession = await updateSession(plutonSession.id, {
+          harnessMetadata: {
+            ...plutonSession.harnessMetadata,
+            copilot: {
+              ...plutonSession.harnessMetadata?.copilot,
+              selectedModelId: currentModel.id,
+              fusionTier: currentModel.fusionTier,
+            },
+          },
+        });
+
+        setState((current) => ({
+          ...current,
+          plutonSession: updatedSession,
+        }));
+      }
+
+      setState((current) => ({
+        ...current,
+        selectedModel:
+          currentModel.id === 'fusion'
+            ? 'Copilot Fusion'
+            : (modelCatalogRef.current.find(
+                (model) => model.id === currentModel.id,
+              )?.name ?? currentModel.id),
+        fusionTier:
+          currentModel.id === 'fusion' ? currentModel.fusionTier : undefined,
+      }));
+    },
+    [state.plutonSession],
+  );
 
   const selectFusionTier = useCallback(
     async (tier: PlutonCopilotFusionTierId) => {
@@ -86,12 +111,31 @@ export function useCopilotSession() {
       }
 
       await session.setFusionTier(tier);
+      const plutonSession = state.plutonSession;
+
+      if (plutonSession) {
+        const updatedSession = await updateSession(plutonSession.id, {
+          harnessMetadata: {
+            ...plutonSession.harnessMetadata,
+            copilot: {
+              ...plutonSession.harnessMetadata!.copilot!,
+              fusionTier: tier,
+            },
+          },
+        });
+
+        setState((current) => ({
+          ...current,
+          plutonSession: updatedSession,
+        }));
+      }
+
       setState((current) => ({
         ...current,
         fusionTier: tier,
       }));
     },
-    [],
+    [state.selectedModel, state.plutonSession],
   );
 
   const handleCopilotSessionEvents = useCallback(
@@ -366,6 +410,7 @@ export function useCopilotSession() {
             accountLogin: copilotMetadata?.activeLogin,
           });
 
+          plutonSession = activeSession;
           await setActiveSession(activeSession.id);
         } else {
           // Create new session
