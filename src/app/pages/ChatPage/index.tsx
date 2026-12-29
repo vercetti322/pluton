@@ -9,7 +9,7 @@ import PlutonLogo from '../../common/Logo';
 import { useCopilotSession } from '../../hooks/useCopilotSession';
 
 export function ChatPage() {
-  const { messages, submitPrompt, error } = useCopilotSession();
+  const { messages, submitPrompt, usage, error } = useCopilotSession();
 
   return (
     <box width="100%" height="100%" flexDirection="column">
@@ -90,7 +90,7 @@ export function ChatPage() {
         justifyContent="space-between"
         flexShrink={0}
       >
-        <KeyHints hints={['Ctrl + P for more commands']} />
+        <KeyHints hints={['ctrl + p for commands', '$10.54', '400k (20%)']} />
         <InfoPanel />
       </box>
     </box>

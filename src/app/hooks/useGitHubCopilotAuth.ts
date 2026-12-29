@@ -3,6 +3,7 @@ import {
   advanceCopilotAuthentication,
   beginCopilotAuthentication,
   cancelCopilotAuthentication,
+  setAuthenticatedAccountId,
 } from '../../adapters/copilot/auth';
 import { fetchCopilotClient } from '../../adapters/copilot/runtime';
 import { openExternalUrl } from './openExternalUrl';
@@ -142,6 +143,7 @@ export function useGitHubCopilotAuth({
             setDeviceCode(undefined);
             setVerificationUri(undefined);
             setStatus(`Signed in as ${step.account.login}.`);
+            setAuthenticatedAccountId(step.account.accountId);
 
             if (active) onConfigured();
             return;

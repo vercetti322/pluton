@@ -4,6 +4,27 @@ import {
   PlutonCopilotClient,
 } from './types';
 
+/** authenticated copilot account */
+let authenticatedAccountId: string | undefined;
+
+/**
+ * Mark the logged in copilot account as so
+ * 
+ * @param accountId copilot account id
+ */
+export function setAuthenticatedAccountId(accountId: string) {
+  authenticatedAccountId = accountId;
+}
+
+/**
+ * Retrieve the logged in copilot account
+ * 
+ * @returns copilot account
+ */
+export function getAuthenticatedAccountId() {
+  return authenticatedAccountId;
+}
+
 /**
  * Retrieve the list of user copilot accounts.
  *

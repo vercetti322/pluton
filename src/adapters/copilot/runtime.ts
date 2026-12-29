@@ -11,6 +11,7 @@ import {
 import { COPILOT_HOME } from '../../core/constants';
 import { RuntimeConnection, CopilotClient } from '@microsoft/copilot-sdk';
 import { PlutonCopilotSessionAdapter } from './adapter';
+import { getAuthenticatedAccountId } from './auth';
 
 /** Copilot Client singleton */
 let copilotClient: PlutonCopilotClient | undefined;
@@ -144,17 +145,13 @@ export async function createCopilotSessionRuntime(
   options: CreateCopilotSessionOptions,
 ): Promise<PlutonCopilotSessionRuntime> {
   const client = await fetchCopilotClient();
-  const model = options.modelId ?? 'fusion';
 
+  const model = options.modelId ?? 'fusion';
   const fusionTier = options.fusionTier ?? 'standard';
-  // uses custom system prompt
+
+  // 1. Create the session without a model.
+  // This avoids model resolution before the account is attached.
   const sdkSession = await client.createSession({
-    model,
-    github: {
-      capi: {
-        fusionTier,
-      },
-    },
     workingDirectory: options.cwd,
     events: {
       streaming: true,
@@ -164,7 +161,33 @@ export async function createCopilotSessionRuntime(
     },
   });
 
-  return createSessionRuntime(sdkSession, options.cwd, model, fusionTier);
+  try {
+    // Explicitly activate the account completed during sign-in.
+    const accountId = getAuthenticatedAccountId();
+
+    if (accountId) {
+      await sdkSession.rpc.account.setActive({ accountId });
+
+      // Verify that the requested account is actually active.
+      const activeAccount = await sdkSession.rpc.account.getActive();
+
+      if (activeAccount?.accountId !== accountId) {
+        throw new Error(
+          `Failed to activate GitHub Copilot account: ${accountId}`,
+        );
+      }
+    }
+
+    // Resolve the model only after account activation.
+    await sdkSession.setModel(model, { fusionTier });
+
+    // Return the existing Pluton session adapter.
+    return createSessionRuntime(sdkSession, options.cwd, model, fusionTier);
+  } catch (error) {
+    // Avoid leaving a partially initialized session behind.
+    await sdkSession.disconnect();
+    throw error;
+  }
 }
 
 function createSessionRuntime(
