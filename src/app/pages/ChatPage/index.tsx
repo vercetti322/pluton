@@ -68,14 +68,6 @@ export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
                     model={message.model}
                   />
                 )}
-                {message.status === 'streaming' &&
-                  !message.content &&
-                  !message.reasoning &&
-                  !message.tools?.length && (
-                    <box paddingX={5}>
-                      <text fg="#747986">Thinking...</text>
-                    </box>
-                  )}
               </box>
             ),
           )}
