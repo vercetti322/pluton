@@ -105,10 +105,10 @@ export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
           hints={[
             'ctrl + p for commands',
             ...(aiCredits !== undefined
-              ? [`AI credits: ${aiCreditsStatus === 'partial' ? '≥' : ''}${aiCredits.toFixed(3)}`]
+              ? [`${aiCreditsStatus === 'partial' ? '≥' : ''}${aiCredits.toFixed(1)} credits`]
               : []),
             ...(context && context.tokenLimit > 0
-              ? [`Context: ${Math.round((context.currentTokens / context.tokenLimit) * 100)}% of ${Math.round(context.tokenLimit / 1000)}k`]
+              ? [`${Math.round((context.currentTokens / context.tokenLimit) * 100)}% (${Math.round(context.tokenLimit / 1000)}k)`]
               : []),
           ]}
         />
