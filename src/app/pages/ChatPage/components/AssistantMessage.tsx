@@ -27,11 +27,15 @@ export function AssistantMessage({
         conceal
       />
 
-      {!streaming && model && durationMs !== undefined && (
+      {!streaming && model && (
         <box flexDirection="row" gap={2}>
           <text fg={THEME.colors.mutedForeground}>{model}</text>
-          <text fg={THEME.colors.mutedForeground}>·</text>
-          <text fg={THEME.colors.mutedForeground}>{durationMs}ms</text>
+          {durationMs !== undefined && (
+            <>
+              <text fg={THEME.colors.mutedForeground}>·</text>
+              <text fg={THEME.colors.mutedForeground}>{durationMs}ms</text>
+            </>
+          )}
         </box>
       )}
     </box>
