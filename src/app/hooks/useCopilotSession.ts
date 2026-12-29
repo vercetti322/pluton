@@ -17,12 +17,11 @@ interface PlutonCopilotSessionState {
   isReady: boolean;
   error: string | null;
   activity?: string | null;
-  usage?: unknown;
+  aiCredits?: number;
   fusionTier?: PlutonCopilotFusionTierId;
   accountLogin?: string;
   selectedModel?: string;
-  usageInfo?: unknown;
-  context?: unknown;
+  context?: { currentTokens: number; tokenLimit: number };
   title?: string;
   thinkingLevel?: string;
   plutonSession: PlutonSession | null;
@@ -32,6 +31,7 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
   const sessionRef = useRef<PlutonCopilotSessionAdapter | null>(null);
   const messageIdRef = useRef(0);
   const modelCatalogRef = useRef<PlutonCopilotModel[]>([]);
+  const turnStartedAtRef = useRef<number | null>(null);
 
   const [state, setState] = useState<PlutonCopilotSessionState>({
     messages: startup.messages,
@@ -130,8 +130,43 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
     [state.selectedModel, state.plutonSession],
   );
 
+  const refreshUsage = useCallback(async () => {
+    const session = sessionRef.current;
+    if (!session) return;
+
+    try {
+      const metrics = await session.getUsageMetrics();
+      setState((current) => ({
+        ...current,
+        aiCredits:
+          metrics.totalNanoAiu === undefined
+            ? current.aiCredits
+            : metrics.totalNanoAiu / 1_000_000_000,
+      }));
+    } catch {
+      // Usage metrics are supplemental; keep the last known value on failure.
+    }
+  }, []);
+
   const handleCopilotSessionEvents = useCallback(
     (event: PlutonCopilotSessionEvent) => {
+      if (event.type === 'assistant.turn_start') {
+        turnStartedAtRef.current = Date.now();
+      }
+
+      if (event.type === 'session.idle') {
+        void refreshUsage();
+      }
+
+      const turnDurationMs =
+        event.type === 'assistant.turn_end' && turnStartedAtRef.current !== null
+          ? Date.now() - turnStartedAtRef.current
+          : undefined;
+
+      if (event.type === 'assistant.turn_end') {
+        turnStartedAtRef.current = null;
+      }
+
       setState((current) => {
         let messages = current.messages;
         const assistantIndex = messages.findLastIndex(
@@ -197,7 +232,6 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
                     content: event.data.content,
                     reasoning: event.data.reasoningText ?? message.reasoning,
                     model: event.data.model,
-                    outputTokens: event.data.outputTokens,
                   }
                 : message,
             );
@@ -207,7 +241,12 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
           case 'assistant.turn_end': {
             messages = messages.map((message, index) =>
               index === assistantIndex
-                ? { ...message, status: 'completed' }
+                ? {
+                    ...message,
+                    status: 'completed',
+                    model: event.data.model ?? message.model,
+                    durationMs: turnDurationMs,
+                  }
                 : message,
             );
             return { ...current, messages, activity: undefined };
@@ -311,11 +350,17 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
           }
 
           case 'assistant.usage': {
-            return { ...current, usage: event.data };
+            return current;
           }
 
           case 'session.usage_info': {
-            return { ...current, usageInfo: event.data };
+            return {
+              ...current,
+              context: {
+                currentTokens: event.data.currentTokens,
+                tokenLimit: event.data.tokenLimit,
+              },
+            };
           }
 
           case 'session.context_changed': {
@@ -366,12 +411,13 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
         }
       });
     },
-    [],
+    [refreshUsage],
   );
 
   useEffect(() => {
     sessionRef.current = startup.runtime.session;
     modelCatalogRef.current = startup.catalog.models;
+    void refreshUsage();
     const unsubscribe = subscribeStartupEvents(handleCopilotSessionEvents);
 
     return () => {
