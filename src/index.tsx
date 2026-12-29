@@ -2,7 +2,7 @@
 import { createCliRenderer } from '@opentui/core';
 import { createRoot } from '@opentui/react';
 import { App } from './app/App';
-import { initializeStartup } from './app/startup';
+import { CopilotStartup, initializeStartup } from './app/startup';
 import { THEME } from './theme';
 
 if (process.argv.includes('--version') || process.argv.includes('-v')) {
@@ -11,7 +11,7 @@ if (process.argv.includes('--version') || process.argv.includes('-v')) {
   process.exit(0);
 }
 
-let startup;
+let startup: CopilotStartup;
 try {
   startup = await initializeStartup();
 } catch (error) {
