@@ -37,6 +37,7 @@ interface PlutonCopilotSessionState {
   context?: unknown;
   title?: string;
   thinkingLevel?: string;
+  plutonSession: PlutonSession | null;
 }
 
 export function useCopilotSession() {
@@ -50,6 +51,7 @@ export function useCopilotSession() {
     isLoading: false,
     isReady: false,
     error: null,
+    plutonSession: null,
   });
 
   const selectModel = useCallback(async (model: string) => {
@@ -364,14 +366,13 @@ export function useCopilotSession() {
             accountLogin: copilotMetadata?.activeLogin,
           });
 
-          plutonSession = activeSession;
-          await setActiveSession(plutonSession.id);
+          await setActiveSession(activeSession.id);
         } else {
           // Create new session
           runtime = await createCopilotSessionRuntime({ cwd });
           const currentModel = runtime.session.getCurrentModel();
 
-          await createSession({
+          plutonSession = await createSession({
             cwd,
             harness: SUPPORTED_HARNESSES.find(
               (harness) => harness.id === 'github-copilot',
@@ -416,6 +417,7 @@ export function useCopilotSession() {
           fusionTier:
             currentModel.id === 'fusion' ? currentModel.fusionTier : undefined,
           thinkingLevel: runtime.session.getThinkingLevel(),
+          plutonSession,
         }));
       } catch (error) {
         if (!mounted) return;
