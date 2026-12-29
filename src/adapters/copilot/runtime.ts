@@ -8,13 +8,12 @@ import {
   ResumeCopilotSessionOptions,
   PlutonCopilotThinkingLevel,
 } from './types';
-import { COPILOT_HOME } from '../../core/constants';
+import { COPILOT_HOME, PLUTON_HOME } from '../../core/constants';
 import { RuntimeConnection, CopilotClient } from '@microsoft/copilot-sdk';
 import { PlutonCopilotSessionAdapter } from './adapter';
 import { getAuthenticatedAccountId } from './auth';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PLUTON_HOME } from '../../core/constants';
 
 /** Copilot Client singleton */
 let copilotClient: PlutonCopilotClient | undefined;
@@ -107,7 +106,7 @@ const COPILOT_RESUME_DIAGNOSTICS_PATH = join(
 
 function sanitizeDiagnosticMessage(message: string): string {
   return message
-    .replace(/Bearer\\s+[^\\s"'\x60]+/gi, 'Bearer [REDACTED]')
+    .replace(/Bearer\s+[^\s"'\x60]+/gi, 'Bearer [REDACTED]')
     .replace(/gh[pousr]_[A-Za-z0-9_]{20,}/g, '[REDACTED_GITHUB_TOKEN]')
     .replace(/github_pat_[A-Za-z0-9_]{20,}/g, '[REDACTED_GITHUB_TOKEN]')
     .slice(0, 500);
@@ -125,7 +124,7 @@ async function writeCopilotResumeDiagnostic(
         timestamp: new Date().toISOString(),
         event,
         ...details,
-      })}\\n`,
+      })}\n`,
       'utf8',
     );
   } catch {
