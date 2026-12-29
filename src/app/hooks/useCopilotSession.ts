@@ -3,7 +3,6 @@ import {
   PlutonCopilotChatMessage,
   PlutonCopilotModel,
   PlutonCopilotFusionTierId,
-  PlutonCopilotThinkingLevel,
 } from '../../adapters/copilot/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlutonCopilotSessionAdapter } from '../../adapters/copilot/adapter';
@@ -377,11 +376,9 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
 
     return () => {
       unsubscribe();
-      void startup.runtime.session.dispose();
       sessionRef.current = null;
     };
   }, [handleCopilotSessionEvents, startup]);
-
 
 
   const submitPrompt = useCallback(
