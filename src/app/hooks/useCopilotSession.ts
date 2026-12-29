@@ -53,7 +53,12 @@ export function useCopilotSession() {
 
     setState((current) => ({
       ...current,
-      selectedModel: currentModel.id,
+      selectedModel:
+        currentModel.id === 'fusion'
+          ? 'Copilot Fusion'
+          : (modelCatalogRef.current.find(
+              (model) => model.id === currentModel.id,
+            )?.name ?? currentModel.id),
       fusionTier:
         currentModel.id === 'fusion' ? currentModel.fusionTier : undefined,
     }));
@@ -63,7 +68,7 @@ export function useCopilotSession() {
     async (tier: PlutonCopilotFusionTierId) => {
       const session = sessionRef.current;
 
-      if (!session || state.selectedModel !== 'fusion') {
+      if (!session || state.selectedModel !== 'Copilot Fusion') {
         throw new Error('Fusion must be selected to change its tier.');
       }
 
@@ -73,7 +78,7 @@ export function useCopilotSession() {
         fusionTier: tier,
       }));
     },
-    [state.selectedModel],
+    [],
   );
 
   const handleCopilotSessionEvents = useCallback(

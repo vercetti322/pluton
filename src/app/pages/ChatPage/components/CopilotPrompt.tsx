@@ -76,7 +76,7 @@ export function CopilotPrompt({
             <box flexDirection="row" alignItems="center" gap={1}>
               {accountLogin && (
                 <>
-                  <text fg={THEME.colors.primary}>{accountLogin}</text>
+                  <text fg={THEME.colors.primary}>@{accountLogin}</text>
                   <text fg={THEME.colors.mutedForeground}>·</text>
                 </>
               )}
@@ -89,7 +89,7 @@ export function CopilotPrompt({
                 </>
               )}
 
-              {selectedModel === 'fusion' && fusionTier && (
+              {fusionTier && (
                 <>
                   <text fg={THEME.colors.mutedForeground}>·</text>
                   <text fg={THEME.colors.mutedForeground}>{fusionTier}</text>
