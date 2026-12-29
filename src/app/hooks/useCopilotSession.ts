@@ -18,6 +18,7 @@ interface PlutonCopilotSessionState {
   error: string | null;
   activity?: string | null;
   aiCredits?: number;
+  aiCreditsStatus?: 'complete' | 'partial' | 'unavailable';
   fusionTier?: PlutonCopilotFusionTierId;
   accountLogin?: string;
   selectedModel?: string;
@@ -139,9 +140,10 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
       setState((current) => ({
         ...current,
         aiCredits:
-          metrics.totalNanoAiu === undefined
-            ? current.aiCredits
+          metrics.totalNanoAiu === undefined || metrics.aiCreditsStatus === 'unavailable'
+            ? undefined
             : metrics.totalNanoAiu / 1_000_000_000,
+        aiCreditsStatus: metrics.aiCreditsStatus,
       }));
     } catch {
       // Usage metrics are supplemental; keep the last known value on failure.
@@ -364,7 +366,7 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
           }
 
           case 'session.context_changed': {
-            return { ...current, context: event.data };
+            return current;
           }
 
           case 'session.title_changed': {
