@@ -1,5 +1,5 @@
 import { pathToFiletype } from '@opentui/core';
-import { useRenderer, useTerminalDimensions } from '@opentui/react';
+import { useRenderer } from '@opentui/react';
 import { THEME, getSyntaxStyle } from '../../../../theme';
 import type { PlutonCopilotToolExecution } from '../../../../adapters/copilot/types';
 import { ToolBlock } from './ToolBlock';
@@ -7,9 +7,9 @@ import { ToolBlock } from './ToolBlock';
 function ScrollOutput({
   text,
   color,
-}: Readonly<{ text: string; color: string }>) {
-  const { width } = useTerminalDimensions();
-  const columns = Math.max(1, width - 12);
+  terminalWidth,
+}: Readonly<{ text: string; color: string; terminalWidth: number }>) {
+  const columns = Math.max(1, terminalWidth - 12);
   const rows = text
     .split('\n')
     .reduce(
@@ -31,8 +31,8 @@ function ScrollOutput({
 
 export function ToolExecution({
   execution,
-}: Readonly<{ execution: PlutonCopilotToolExecution }>) {
-  const { width } = useTerminalDimensions();
+  terminalWidth,
+}: Readonly<{ execution: PlutonCopilotToolExecution; terminalWidth: number }>) {
   const renderer = useRenderer();
 
   const { name, status, arguments: args } = execution;
@@ -86,7 +86,7 @@ export function ToolExecution({
   const command = args?.command ?? args?.cmd ?? args?.script;
   if (typeof command === 'string') {
     const firstLine = command.trim().split('\n')[0] ?? '';
-    const room = Math.max(10, width - 24);
+    const room = Math.max(10, terminalWidth - 24);
     const shortened = command.trim() !== firstLine || firstLine.length > room;
     const title = shortened ? `${firstLine.slice(0, room)} …` : firstLine;
 
@@ -103,7 +103,9 @@ export function ToolExecution({
           {shortened && (
             <text fg={THEME.colors.foreground}>{command.trim()}</text>
           )}
-          {output && <ScrollOutput text={output} color={color} />}
+          {output && (
+            <ScrollOutput text={output} color={color} terminalWidth={terminalWidth} />
+          )}
         </box>
       </ToolBlock>
     );
@@ -121,7 +123,9 @@ export function ToolExecution({
       status={status}
       failed={failed}
     >
-      {output && <ScrollOutput text={output} color={color} />}
+      {output && (
+        <ScrollOutput text={output} color={color} terminalWidth={terminalWidth} />
+      )}
     </ToolBlock>
   );
 }
