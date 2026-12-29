@@ -154,8 +154,12 @@ export class PlutonCopilotSessionAdapter {
   }
 
   private async applyModelSettings(): Promise<void> {
+    const supportsFusionTier = this.model === 'fusion' || this.model === 'auto';
+
     await this.sdkSession.setModel(this.model, {
-      ...(this.fusionTier ? { fusionTier: this.fusionTier } : {}),
+      ...(supportsFusionTier && this.fusionTier
+        ? { fusionTier: this.fusionTier }
+        : {}),
       ...(this.thinkingLevel ? { reasoningEffort: this.thinkingLevel } : {}),
     });
   }

@@ -178,8 +178,7 @@ export async function createCopilotSessionRuntime(
       }
     }
 
-    await sdkSession.setModel(model, { fusionTier });
-
+    await sdkSession.setModel(model, model === 'fusion' ? { fusionTier } : {});
     return {
       ...createSessionRuntime(sdkSession, options.cwd, model, fusionTier),
       accountLogin,

@@ -1,10 +1,15 @@
 import {
   PlutonCopilotSessionEvent,
   PlutonCopilotChatMessage,
+  PlutonCopilotModel,
+  PlutonCopilotFusionTierId,
 } from '../../adapters/copilot/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlutonCopilotSessionAdapter } from '../../adapters/copilot/adapter';
-import { createCopilotSessionRuntime } from '../../adapters/copilot/runtime';
+import {
+  createCopilotSessionRuntime,
+  getCopilotModelCatalog,
+} from '../../adapters/copilot/runtime';
 
 interface PlutonCopilotSessionState {
   messages: PlutonCopilotChatMessage[];
@@ -14,18 +19,19 @@ interface PlutonCopilotSessionState {
   error: string | null;
   activity?: string | null;
   usage?: unknown;
+  fusionTier?: PlutonCopilotFusionTierId;
   accountLogin?: string;
   selectedModel?: string;
   usageInfo?: unknown;
   context?: unknown;
   title?: string;
-  model?: string;
   thinkingLevel?: string;
 }
 
 export function useCopilotSession() {
   const sessionRef = useRef<PlutonCopilotSessionAdapter | null>(null);
   const messageIdRef = useRef(0);
+  const modelCatalogRef = useRef<PlutonCopilotModel[]>([]);
 
   const [state, setState] = useState<PlutonCopilotSessionState>({
     messages: [],
@@ -34,6 +40,41 @@ export function useCopilotSession() {
     isReady: false,
     error: null,
   });
+
+  const selectModel = useCallback(async (model: string) => {
+    const session = sessionRef.current;
+
+    if (!session) {
+      throw new Error('Copilot session is not ready.');
+    }
+
+    await session.setModel(model);
+    const currentModel = session.getCurrentModel();
+
+    setState((current) => ({
+      ...current,
+      selectedModel: currentModel.id,
+      fusionTier:
+        currentModel.id === 'fusion' ? currentModel.fusionTier : undefined,
+    }));
+  }, []);
+
+  const selectFusionTier = useCallback(
+    async (tier: PlutonCopilotFusionTierId) => {
+      const session = sessionRef.current;
+
+      if (!session || state.selectedModel !== 'fusion') {
+        throw new Error('Fusion must be selected to change its tier.');
+      }
+
+      await session.setFusionTier(tier);
+      setState((current) => ({
+        ...current,
+        fusionTier: tier,
+      }));
+    },
+    [state.selectedModel],
+  );
 
   const handleCopilotSessionEvents = useCallback(
     (event: PlutonCopilotSessionEvent) => {
@@ -246,7 +287,6 @@ export function useCopilotSession() {
           case 'session.model_change': {
             return {
               ...current,
-              model: event.data.newModel,
               thinkingLevel: event.data.reasoningEffort ?? undefined,
             };
           }
@@ -286,10 +326,14 @@ export function useCopilotSession() {
           cwd: process.cwd(),
         });
 
+        const currentModel = runtime.session.getCurrentModel();
         if (!mounted) {
           await runtime.session.dispose();
           return;
         }
+
+        const catalog = await getCopilotModelCatalog();
+        modelCatalogRef.current = catalog.models;
 
         sessionRef.current = runtime.session;
         unsubscribe = runtime.session.subscribe(handleCopilotSessionEvents);
@@ -300,6 +344,15 @@ export function useCopilotSession() {
           isReady: true,
           error: null,
           accountLogin: runtime.accountLogin,
+          selectedModel:
+            currentModel.id === 'fusion'
+              ? 'Copilot Fusion'
+              : (modelCatalogRef.current.find(
+                  (model) => model.id === currentModel.id,
+                )?.name ?? currentModel.id),
+          fusionTier:
+            currentModel.id === 'fusion' ? currentModel.fusionTier : undefined,
+          thinkingLevel: runtime.session.getThinkingLevel(),
         }));
       } catch (error) {
         if (!mounted) return;
@@ -396,5 +449,7 @@ export function useCopilotSession() {
     ...state,
     submitPrompt,
     abort,
+    selectModel,
+    selectFusionTier,
   };
 }

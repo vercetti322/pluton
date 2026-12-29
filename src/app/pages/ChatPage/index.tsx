@@ -13,7 +13,7 @@ export function ChatPage() {
     messages,
     submitPrompt,
     error,
-    model,
+    selectedModel,
     thinkingLevel,
     fusionTier,
     accountLogin,
@@ -87,7 +87,13 @@ export function ChatPage() {
       </scrollbox>
 
       <box paddingRight={1} flexShrink={0}>
-        <CopilotPrompt model={} onSubmit={submitPrompt} />
+        <CopilotPrompt
+          onSubmit={submitPrompt}
+          selectedModel={selectedModel ?? 'fusion'}
+          thinkingLevel={thinkingLevel}
+          fusionTier={selectedModel === 'fusion' ? fusionTier : undefined}
+          accountLogin={accountLogin}
+        />
       </box>
 
       <box

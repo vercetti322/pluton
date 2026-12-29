@@ -13,7 +13,7 @@ const PROMPT_KEY_BINDINGS: TextareaOptions['keyBindings'] = [
 
 interface CopilotPromptProps {
   onSubmit: (value: string) => void;
-  model: string;
+  selectedModel: string;
   thinkingLevel?: string;
   fusionTier?: string;
   accountLogin?: string;
@@ -21,7 +21,7 @@ interface CopilotPromptProps {
 
 export function CopilotPrompt({
   onSubmit,
-  model,
+  selectedModel,
   thinkingLevel,
   fusionTier,
   accountLogin,
@@ -81,8 +81,7 @@ export function CopilotPrompt({
                 </>
               )}
 
-              <text fg={THEME.colors.foreground}>{model}</text>
-
+              <text fg={THEME.colors.foreground}>{selectedModel}</text>
               {thinkingLevel && (
                 <>
                   <text fg={THEME.colors.mutedForeground}>·</text>
@@ -90,7 +89,7 @@ export function CopilotPrompt({
                 </>
               )}
 
-              {fusionTier && (
+              {selectedModel === 'fusion' && fusionTier && (
                 <>
                   <text fg={THEME.colors.mutedForeground}>·</text>
                   <text fg={THEME.colors.mutedForeground}>{fusionTier}</text>
