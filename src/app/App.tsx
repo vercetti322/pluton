@@ -39,7 +39,7 @@ export function App({ initialStartup }: { initialStartup: CopilotStartup }) {
   }
 
   if (hasConfiguredHarness && startup.runtime && startup.currentModel && startup.plutonSession) {
-    return <ChatPage startup={startup as CopilotReadyStartup} />;
+    return <ChatPage startup={startup as CopilotReadyStartup} terminalWidth={width} />;
   }
 
   return (
