@@ -165,7 +165,6 @@ export async function resumeCopilotSessionRuntime(
     return {
       ...createSessionRuntime(
         sdkSession,
-        cwd,
         modelId,
         fusionTier,
         options.thinkingLevel,
@@ -223,7 +222,7 @@ export async function createCopilotSessionRuntime(
 
     await sdkSession.setModel(model, model === 'fusion' ? { fusionTier } : {});
     return {
-      ...createSessionRuntime(sdkSession, options.cwd, model, fusionTier),
+      ...createSessionRuntime(sdkSession, model, fusionTier),
       accountLogin,
     };
   } catch (error) {
@@ -234,7 +233,6 @@ export async function createCopilotSessionRuntime(
 
 function createSessionRuntime(
   sdkSession: PlutonCopilotSdkSession,
-  cwd: string,
   model: string,
   fusionTier: PlutonCopilotFusionTierId,
   thinkingLevel?: PlutonCopilotThinkingLevel,
@@ -247,9 +245,7 @@ function createSessionRuntime(
   );
 
   return {
-    cwd,
     sessionId: sdkSession.sessionId,
     session: adapter,
-    dispose: () => adapter.dispose(),
   };
 }

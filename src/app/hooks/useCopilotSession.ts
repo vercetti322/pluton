@@ -25,7 +25,6 @@ import { SUPPORTED_HARNESSES } from '../../core/constants';
 
 interface PlutonCopilotSessionState {
   messages: PlutonCopilotChatMessage[];
-  events: PlutonCopilotSessionEvent[];
   isLoading: boolean;
   isReady: boolean;
   error: string | null;
@@ -48,7 +47,6 @@ export function useCopilotSession() {
 
   const [state, setState] = useState<PlutonCopilotSessionState>({
     messages: [],
-    events: [],
     isLoading: false,
     isReady: false,
     error: null,
@@ -379,7 +377,6 @@ export function useCopilotSession() {
 
   useEffect(() => {
     let mounted = true;
-    let unsubscribe: (() => void) | undefined;
     let dispose: (() => Promise<void>) | undefined;
 
     const initialize = async () => {
@@ -493,8 +490,6 @@ export function useCopilotSession() {
     void initialize();
     return () => {
       mounted = false;
-      unsubscribe?.();
-
       if (dispose) {
         void dispose();
       }

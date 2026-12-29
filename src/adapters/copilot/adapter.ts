@@ -1,4 +1,4 @@
-import type { CopilotSession, SessionEvent } from '@microsoft/copilot-sdk';
+import type { CopilotSession } from '@microsoft/copilot-sdk';
 import type {
   PlutonCopilotFusionTierId,
   PlutonCopilotMessage,
@@ -11,8 +11,6 @@ import type {
  * Pluton's class for adapting Copilot SDK API's
  */
 export class PlutonCopilotSessionAdapter {
-  private pendingTurn?: ReturnType<CopilotSession['sendAndWait']>;
-
   constructor(
     private readonly sdkSession: CopilotSession,
     private model: string,
@@ -34,14 +32,7 @@ export class PlutonCopilotSessionAdapter {
       })
       .then(() => undefined);
 
-    this.pendingTurn = turn;
-    try {
-      await turn;
-    } finally {
-      if (this.pendingTurn === turn) {
-        this.pendingTurn = undefined;
-      }
-    }
+    await turn;
   }
 
   /**
@@ -49,10 +40,6 @@ export class PlutonCopilotSessionAdapter {
    */
   async abort(): Promise<void> {
     await this.sdkSession.abort();
-  }
-
-  async waitForIdle(): Promise<void> {
-    await this.pendingTurn;
   }
 
   /**
@@ -93,10 +80,6 @@ export class PlutonCopilotSessionAdapter {
 
       return [];
     });
-  }
-
-  subscribe(listener: (event: SessionEvent) => void): () => void {
-    return this.sdkSession.on(listener);
   }
 
   async setModel(model: string): Promise<void> {

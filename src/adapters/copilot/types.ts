@@ -48,11 +48,9 @@ export type PlutonCopilotSdkSession = CopilotSession;
 
 /** wrapper for copilot session runtime */
 export type PlutonCopilotSessionRuntime = {
-  cwd: string;
   sessionId: string;
   accountLogin?: string;
   session: PlutonCopilotSessionAdapter;
-  dispose(): Promise<void>;
 };
 
 /** options for creating new copilot session */
@@ -96,7 +94,6 @@ export interface PlutonCopilotMessage {
 export interface PlutonCopilotPromptOptions {
   prompt: string;
   attachments?: MessageOptions['attachments'];
-  onDelta?: (delta: string) => void;
 }
 
 export interface PlutonCopilotToolExecution {
@@ -119,7 +116,6 @@ export interface PlutonCopilotChatMessage {
   reasoning?: string;
   model?: string;
   outputTokens?: number;
-  intent?: string;
   tools?: PlutonCopilotToolExecution[];
   status: 'streaming' | 'completed' | 'error';
 }
