@@ -7,9 +7,9 @@ import { ToolExecution } from './components/ToolExecution';
 import { InfoPanel } from '../../common/InfoPanel';
 import PlutonLogo from '../../common/Logo';
 import { useCopilotSession } from '../../hooks/useCopilotSession';
-import type { CopilotStartup } from '../../startup';
+import type { CopilotReadyStartup } from '../../startup';
 
-export function ChatPage({ startup }: { startup: CopilotStartup }) {
+export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
   const {
     messages,
     submitPrompt,
