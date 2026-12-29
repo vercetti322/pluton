@@ -75,7 +75,7 @@ export async function deleteCopilotSessionData(
  * Returns the enabled copilot models catalog with
  * proper metadata (thinking levels, fusion tiers)
  *
- * @returns list of copilot models
+ * @returns list of models and fusion tiers
  */
 export async function getCopilotModelCatalog(): Promise<PlutonCopilotModelCatalog> {
   const client = await fetchCopilotClient();
@@ -137,29 +137,35 @@ export async function resumeCopilotSessionRuntime(
     let accountLogin: string | undefined;
 
     if (options.accountLogin) {
-      const users = await client.rpc.account.getAllUsers();
-      const account = users.find(
-        (user) => user.authInfo.login === options.accountLogin,
-      );
-
-      if (!account?.selectionId) {
-        throw new Error(
-          `Saved Copilot account "${options.accountLogin}" is unavailable.`,
-        );
-      }
-
-      await sdkSession.rpc.account.setActive({
-        accountId: account.selectionId,
-      });
-
       const activeAccount = await sdkSession.rpc.account.getActive();
+
       if (activeAccount?.login !== options.accountLogin) {
-        throw new Error(
-          `Failed to activate Copilot account "${options.accountLogin}".`,
+        // setActive expects the stable accountId from account.list(), not
+        // the credential-specific selectionId returned by getAllUsers().
+        const accounts = await client.rpc.account.list();
+        const account = accounts.find(
+          (candidate) => candidate.login === options.accountLogin,
         );
+
+        // A previously selected account may have been removed or may no
+        // longer have usable credentials. In that case, keep the account
+        // the SDK resolved automatically rather than failing session resume.
+        if (
+          account &&
+          account.health !== 'unavailable' &&
+          account.health !== 'error'
+        ) {
+          try {
+            await sdkSession.rpc.account.setActive({
+              accountId: account.accountId,
+            });
+          } catch {
+            // Account restoration is best-effort; preserve the resumed chat.
+          }
+        }
       }
 
-      accountLogin = activeAccount.login;
+      accountLogin = (await sdkSession.rpc.account.getActive())?.login;
     }
 
     return {
