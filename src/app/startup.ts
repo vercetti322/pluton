@@ -21,6 +21,12 @@ export interface CopilotStartup {
   error?: string;
 }
 
+export interface CopilotReadyStartup extends CopilotStartup {
+  runtime: PlutonCopilotSessionRuntime;
+  plutonSession: PlutonSession;
+  currentModel: ReturnType<PlutonCopilotSessionRuntime['session']['getCurrentModel']>;
+}
+
 let eventHandler: ((event: PlutonCopilotSessionEvent) => void) | undefined;
 const queuedEvents: PlutonCopilotSessionEvent[] = [];
 
