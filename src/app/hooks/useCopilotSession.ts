@@ -435,6 +435,14 @@ export function useCopilotSession() {
         }
 
         const currentModel = runtime.session.getCurrentModel();
+        // restore the previous conversation messages (if resumed)
+        const restoredMessages = (await runtime.session.getMessages()).map(
+          (message): PlutonCopilotChatMessage => ({
+            ...message,
+            id: message.id,
+            status: 'completed',
+          }),
+        );
 
         if (!mounted) {
           await runtime.session.dispose();
@@ -452,6 +460,7 @@ export function useCopilotSession() {
           ...current,
           isReady: true,
           error: null,
+          messages: restoredMessages,
           accountLogin: runtime.accountLogin,
           selectedModel:
             currentModel.id === 'fusion'
@@ -498,14 +507,14 @@ export function useCopilotSession() {
       }
 
       const userMessage: PlutonCopilotChatMessage = {
-        id: ++messageIdRef.current,
+        id: String(++messageIdRef.current),
         role: 'user',
         content: prompt,
         status: 'completed',
       };
 
       const assistantMessage: PlutonCopilotChatMessage = {
-        id: ++messageIdRef.current,
+        id: String(++messageIdRef.current),
         role: 'assistant',
         content: '',
         status: 'streaming',

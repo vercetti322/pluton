@@ -103,6 +103,12 @@ export async function updateSession(
   const updatedSession: PlutonSession = {
     ...session,
     ...updates,
+    harnessMetadata: updates.harnessMetadata
+      ? {
+          ...session.harnessMetadata,
+          ...updates.harnessMetadata,
+        }
+      : session.harnessMetadata,
     updatedAt: Date.now(),
   };
 

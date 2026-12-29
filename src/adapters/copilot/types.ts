@@ -111,7 +111,7 @@ export interface PlutonCopilotToolExecution {
 
 /** copilot chat message for UI */
 export interface PlutonCopilotChatMessage {
-  id: number;
+  id: string;
   sdkMessageId?: string;
   role: 'user' | 'assistant';
   content: string;
