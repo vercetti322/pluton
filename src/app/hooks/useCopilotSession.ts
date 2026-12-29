@@ -4,18 +4,12 @@ import {
   PlutonCopilotModel,
   PlutonCopilotFusionTierId,
   PlutonCopilotThinkingLevel,
-  PlutonCopilotSessionRuntime,
 } from '../../adapters/copilot/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlutonCopilotSessionAdapter } from '../../adapters/copilot/adapter';
-import {
-  createCopilotSessionRuntime,
-  getCopilotModelCatalog,
-  resumeCopilotSessionRuntime,
-} from '../../adapters/copilot/runtime';
 import { PlutonSession } from '../../core/types';
 import { updateSession } from '../../core/api';
-import type { CopilotStartup } from '../startup';
+import type { CopilotReadyStartup } from '../startup';
 import { subscribeStartupEvents } from '../startup';
 
 interface PlutonCopilotSessionState {
@@ -35,7 +29,7 @@ interface PlutonCopilotSessionState {
   plutonSession: PlutonSession | null;
 }
 
-export function useCopilotSession(startup: CopilotStartup) {
+export function useCopilotSession(startup: CopilotReadyStartup) {
   const sessionRef = useRef<PlutonCopilotSessionAdapter | null>(null);
   const messageIdRef = useRef(0);
   const modelCatalogRef = useRef<PlutonCopilotModel[]>([]);
