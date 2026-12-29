@@ -17,6 +17,8 @@ try {
 } catch (error) {
   startup = {
     authStatuses: {},
+    messages: [],
+    catalog: { models: [], fusionTiers: [] },
     error: error instanceof Error ? error.message : 'Failed to initialize Pluton.',
   };
 }
