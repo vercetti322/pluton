@@ -29,6 +29,7 @@ export async function createSession(
     harness: input.harness,
     activeAt: now,
     harnessSessionId: input.harnessSessionId,
+    harnessMetadata: input.harnessMetadata,
     createdAt: now,
     updatedAt: now,
   };

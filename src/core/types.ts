@@ -36,8 +36,12 @@ export type CreatePlutonSessionInput = {
   cwd: string;
   harness: PlutonHarness;
   harnessSessionId?: string;
+  harnessMetadata?: NonNullable<PlutonSession['harnessMetadata']>;
 };
 
 export type UpdatePlutonSessionInput = Partial<
-  Pick<PlutonSession, 'title' | 'cwd' | 'harnessSessionId' | 'activeAt'>
+  Pick<
+    PlutonSession,
+    'title' | 'cwd' | 'harnessSessionId' | 'activeAt' | 'harnessMetadata'
+  >
 >;

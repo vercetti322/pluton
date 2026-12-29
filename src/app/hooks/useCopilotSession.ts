@@ -3,13 +3,24 @@ import {
   PlutonCopilotChatMessage,
   PlutonCopilotModel,
   PlutonCopilotFusionTierId,
+  PlutonCopilotThinkingLevel,
+  PlutonCopilotSessionRuntime,
 } from '../../adapters/copilot/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlutonCopilotSessionAdapter } from '../../adapters/copilot/adapter';
 import {
   createCopilotSessionRuntime,
   getCopilotModelCatalog,
+  resumeCopilotSessionRuntime,
 } from '../../adapters/copilot/runtime';
+import { PlutonSession } from '../../core/types';
+import {
+  createSession,
+  getActiveSession,
+  setActiveSession,
+} from '../../core/api';
+
+import { SUPPORTED_HARNESSES } from '../../core/constants';
 
 interface PlutonCopilotSessionState {
   messages: PlutonCopilotChatMessage[];
@@ -327,11 +338,58 @@ export function useCopilotSession() {
 
     const initialize = async () => {
       try {
-        const runtime = await createCopilotSessionRuntime({
-          cwd: process.cwd(),
-        });
+        const cwd = process.cwd();
+        const activeSession = await getActiveSession();
+
+        let runtime: PlutonCopilotSessionRuntime;
+        let plutonSession: PlutonSession;
+
+        const copilotMetadata = activeSession?.harnessMetadata?.copilot;
+        if (
+          activeSession?.harness.id === 'github-copilot' &&
+          activeSession.harnessSessionId &&
+          activeSession.cwd === cwd
+        ) {
+          // Resume existing session
+          runtime = await resumeCopilotSessionRuntime({
+            sessionId: activeSession.harnessSessionId,
+            cwd: activeSession.cwd,
+            modelId: copilotMetadata?.selectedModelId,
+            fusionTier: copilotMetadata?.fusionTier as
+              | PlutonCopilotFusionTierId
+              | undefined,
+            thinkingLevel: copilotMetadata?.thinkingLevel as
+              | PlutonCopilotThinkingLevel
+              | undefined,
+            accountLogin: copilotMetadata?.activeLogin,
+          });
+
+          plutonSession = activeSession;
+          await setActiveSession(plutonSession.id);
+        } else {
+          // Create new session
+          runtime = await createCopilotSessionRuntime({ cwd });
+          const currentModel = runtime.session.getCurrentModel();
+
+          await createSession({
+            cwd,
+            harness: SUPPORTED_HARNESSES.find(
+              (harness) => harness.id === 'github-copilot',
+            )!,
+            harnessSessionId: runtime.sessionId,
+            harnessMetadata: {
+              copilot: {
+                selectedModelId: currentModel.id,
+                fusionTier: currentModel.fusionTier,
+                thinkingLevel: runtime.session.getThinkingLevel(),
+                activeLogin: runtime.accountLogin,
+              },
+            },
+          });
+        }
 
         const currentModel = runtime.session.getCurrentModel();
+
         if (!mounted) {
           await runtime.session.dispose();
           return;
