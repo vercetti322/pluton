@@ -381,10 +381,10 @@ export function useCopilotSession() {
     let disposed = false;
 
     const disposeRuntime = async () => {
-      if (runtime && !disposed) {
-        disposed = true;
-        await runtime.session.dispose();
-      }
+      if (!runtime || disposed) return;
+
+      disposed = true;
+      await runtime.session.dispose();
     };
 
     const isUnmounted = async () => {
@@ -394,18 +394,117 @@ export function useCopilotSession() {
       return true;
     };
 
+    const resumeRuntime = async (
+      cwd: string,
+      activeSession: PlutonSession,
+    ) => {
+      const copilotMetadata = activeSession.harnessMetadata?.copilot;
+      const resumedRuntime = await resumeCopilotSessionRuntime({
+        sessionId: activeSession.harnessSessionId!,
+        cwd: activeSession.cwd,
+        modelId: copilotMetadata?.selectedModelId,
+        fusionTier: copilotMetadata?.fusionTier as
+          | PlutonCopilotFusionTierId
+          | undefined,
+        thinkingLevel: copilotMetadata?.thinkingLevel as
+          | PlutonCopilotThinkingLevel
+          | undefined,
+        accountLogin: copilotMetadata?.activeLogin,
+        onEvent: handleCopilotSessionEvents,
+      });
+
+      runtime = resumedRuntime;
+      if (await isUnmounted()) return null;
+
+      await setActiveSession(activeSession.id);
+      if (await isUnmounted()) return null;
+
+      return { runtime: resumedRuntime, plutonSession: activeSession };
+    };
+
+    const createRuntime = async (cwd: string) => {
+      const createdRuntime = await createCopilotSessionRuntime({
+        cwd,
+        onEvent: handleCopilotSessionEvents,
+      });
+
+      runtime = createdRuntime;
+      if (await isUnmounted()) return null;
+
+      const currentModel = createdRuntime.session.getCurrentModel();
+      const plutonSession = await createSession({
+        cwd,
+        harness: SUPPORTED_HARNESSES.find(
+          (harness) => harness.id === 'github-copilot',
+        )!,
+        harnessSessionId: createdRuntime.sessionId,
+        harnessMetadata: {
+          copilot: {
+            selectedModelId: currentModel.id,
+            fusionTier: currentModel.fusionTier,
+            thinkingLevel: createdRuntime.session.getThinkingLevel(),
+            activeLogin: createdRuntime.accountLogin,
+          },
+        },
+      });
+
+      if (await isUnmounted()) return null;
+
+      return { runtime: createdRuntime, plutonSession };
+    };
+
+    const init = (
+      cwd: string,
+      activeSession: Awaited<ReturnType<typeof getActiveSession>>,
+    ) => {
+      if (
+        activeSession?.harness.id === 'github-copilot' &&
+        activeSession.harnessSessionId &&
+        activeSession.cwd === cwd
+      ) {
+        return resumeRuntime(cwd, activeSession);
+      }
+
+      return createRuntime(cwd);
+    };
+
+    const setReadyState = (
+      initializedRuntime: PlutonCopilotSessionRuntime,
+      plutonSession: PlutonSession,
+      currentModel: ReturnType<
+        PlutonCopilotSessionAdapter['getCurrentModel']
+      >,
+      restoredMessages: PlutonCopilotChatMessage[],
+    ) => {
+      setState((current) => ({
+        ...current,
+        isReady: true,
+        error: null,
+        messages: restoredMessages,
+        accountLogin: initializedRuntime.accountLogin,
+        selectedModel:
+          currentModel.id === 'fusion'
+            ? 'Copilot Fusion'
+            : (modelCatalogRef.current.find(
+                (model) => model.id === currentModel.id,
+              )?.name ?? currentModel.id),
+        fusionTier:
+          currentModel.id === 'fusion' ? currentModel.fusionTier : undefined,
+        thinkingLevel: initializedRuntime.session.getThinkingLevel(),
+        plutonSession,
+      }));
+    };
+
     const initialize = async () => {
       try {
         const cwd = process.cwd();
         const activeSession = await getActiveSession();
+        const result = await init(cwd, activeSession);
 
-        const runtimeResult = await init(cwd, activeSession);
-        if (!runtimeResult || (await isUnmounted())) return;
+        if (!result || (await isUnmounted())) return;
 
-        const { runtime: initializedRuntime, plutonSession } = runtimeResult;
-
+        const { runtime: initializedRuntime, plutonSession } = result;
         const currentModel = initializedRuntime.session.getCurrentModel();
-
         const restoredMessages = (
           await initializedRuntime.session.getMessages()
         ).map(
