@@ -126,6 +126,7 @@ export async function resumeCopilotSessionRuntime(
     workingDirectory: cwd,
     events: {
       streaming: true,
+      onEvent: options.onEvent,
     },
     permissions: {
       mode: 'allow-all',
@@ -196,6 +197,7 @@ export async function createCopilotSessionRuntime(
     workingDirectory: options.cwd,
     events: {
       streaming: true,
+      onEvent: options.onEvent,
     },
     permissions: {
       mode: 'allow-all',

@@ -61,6 +61,7 @@ export interface CreateCopilotSessionOptions {
   modelId?: string;
   fusionTier?: PlutonCopilotFusionTierId;
   toolNames?: readonly string[];
+  onEvent?: (event: PlutonCopilotSessionEvent) => void;
 }
 
 export interface ResumeCopilotSessionOptions extends CreateCopilotSessionOptions {

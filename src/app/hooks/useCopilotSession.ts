@@ -408,13 +408,17 @@ export function useCopilotSession() {
               | PlutonCopilotThinkingLevel
               | undefined,
             accountLogin: copilotMetadata?.activeLogin,
+            onEvent: handleCopilotSessionEvents,
           });
 
           plutonSession = activeSession;
           await setActiveSession(activeSession.id);
         } else {
           // Create new session
-          runtime = await createCopilotSessionRuntime({ cwd });
+          runtime = await createCopilotSessionRuntime({
+            cwd,
+            onEvent: handleCopilotSessionEvents,
+          });
           const currentModel = runtime.session.getCurrentModel();
 
           plutonSession = await createSession({
@@ -453,7 +457,6 @@ export function useCopilotSession() {
         modelCatalogRef.current = catalog.models;
 
         sessionRef.current = runtime.session;
-        unsubscribe = runtime.session.subscribe(handleCopilotSessionEvents);
         dispose = () => runtime.session.dispose();
 
         setState((current) => ({
