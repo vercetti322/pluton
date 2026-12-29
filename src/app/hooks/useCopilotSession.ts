@@ -152,7 +152,7 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
 
   const handleCopilotSessionEvents = useCallback(
     (event: PlutonCopilotSessionEvent) => {
-      if (event.type === 'assistant.turn_start') {
+      if (event.type === 'assistant.turn_start' && !event.agentId) {
         turnStartedAtRef.current = Date.now();
       }
 
@@ -161,11 +161,11 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
       }
 
       const turnDurationMs =
-        event.type === 'assistant.turn_end' && turnStartedAtRef.current !== null
+        event.type === 'assistant.turn_end' && !event.agentId && turnStartedAtRef.current !== null
           ? Date.now() - turnStartedAtRef.current
           : undefined;
 
-      if (event.type === 'assistant.turn_end') {
+      if (event.type === 'assistant.turn_end' && !event.agentId) {
         turnStartedAtRef.current = null;
       }
 
