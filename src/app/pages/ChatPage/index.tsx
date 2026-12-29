@@ -7,8 +7,9 @@ import { ToolExecution } from './components/ToolExecution';
 import { InfoPanel } from '../../common/InfoPanel';
 import PlutonLogo from '../../common/Logo';
 import { useCopilotSession } from '../../hooks/useCopilotSession';
+import type { CopilotStartup } from '../../startup';
 
-export function ChatPage() {
+export function ChatPage({ startup }: { startup: CopilotStartup }) {
   const {
     messages,
     submitPrompt,
@@ -17,7 +18,7 @@ export function ChatPage() {
     thinkingLevel,
     fusionTier,
     accountLogin,
-  } = useCopilotSession();
+  } = useCopilotSession(startup);
   return (
     <box width="100%" height="100%" flexDirection="column">
       {messages.length === 0 && (
