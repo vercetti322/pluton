@@ -14,14 +14,9 @@ import {
   resumeCopilotSessionRuntime,
 } from '../../adapters/copilot/runtime';
 import { PlutonSession } from '../../core/types';
-import {
-  createSession,
-  getActiveSession,
-  setActiveSession,
-  updateSession,
-} from '../../core/api';
-
-import { SUPPORTED_HARNESSES } from '../../core/constants';
+import { updateSession } from '../../core/api';
+import type { CopilotStartup } from '../startup';
+import { subscribeStartupEvents } from '../startup';
 
 interface PlutonCopilotSessionState {
   messages: PlutonCopilotChatMessage[];
@@ -40,17 +35,23 @@ interface PlutonCopilotSessionState {
   plutonSession: PlutonSession | null;
 }
 
-export function useCopilotSession() {
+export function useCopilotSession(startup: CopilotStartup) {
   const sessionRef = useRef<PlutonCopilotSessionAdapter | null>(null);
   const messageIdRef = useRef(0);
   const modelCatalogRef = useRef<PlutonCopilotModel[]>([]);
 
   const [state, setState] = useState<PlutonCopilotSessionState>({
-    messages: [],
+    messages: startup.messages,
     isLoading: false,
-    isReady: false,
+    isReady: true,
     error: null,
-    plutonSession: null,
+    accountLogin: startup.runtime.accountLogin,
+    selectedModel: startup.currentModel.id === 'fusion'
+      ? 'Copilot Fusion'
+      : startup.catalog.models.find((model) => model.id === startup.currentModel.id)?.name ?? startup.currentModel.id,
+    fusionTier: startup.currentModel.id === 'fusion' ? startup.currentModel.fusionTier : undefined,
+    thinkingLevel: startup.runtime.session.getThinkingLevel(),
+    plutonSession: startup.plutonSession,
   });
 
   const selectModel = useCallback(
@@ -376,183 +377,18 @@ export function useCopilotSession() {
   );
 
   useEffect(() => {
-    let mounted = true;
-    let runtime: PlutonCopilotSessionRuntime | undefined;
-    let disposed = false;
-
-    const disposeRuntime = async () => {
-      if (!runtime || disposed) return;
-
-      disposed = true;
-      await runtime.session.dispose();
-    };
-
-    const isUnmounted = async () => {
-      if (mounted) return false;
-
-      await disposeRuntime();
-      return true;
-    };
-
-    const resumeRuntime = async (
-      activeSession: PlutonSession,
-      sessionId: string,
-    ) => {
-      const copilotMetadata = activeSession.harnessMetadata?.copilot;
-      const resumedRuntime = await resumeCopilotSessionRuntime({
-        sessionId,
-        cwd: activeSession.cwd,
-        modelId: copilotMetadata?.selectedModelId,
-        fusionTier: copilotMetadata?.fusionTier as
-          | PlutonCopilotFusionTierId
-          | undefined,
-        thinkingLevel: copilotMetadata?.thinkingLevel as
-          | PlutonCopilotThinkingLevel
-          | undefined,
-        accountLogin: copilotMetadata?.activeLogin,
-        onEvent: handleCopilotSessionEvents,
-      });
-
-      runtime = resumedRuntime;
-      if (await isUnmounted()) return null;
-
-      await setActiveSession(activeSession.id);
-      if (await isUnmounted()) return null;
-
-      return { runtime: resumedRuntime, plutonSession: activeSession };
-    };
-
-    const createRuntime = async (cwd: string) => {
-      const createdRuntime = await createCopilotSessionRuntime({
-        cwd,
-        onEvent: handleCopilotSessionEvents,
-      });
-
-      runtime = createdRuntime;
-      if (await isUnmounted()) return null;
-
-      const currentModel = createdRuntime.session.getCurrentModel();
-      const plutonSession = await createSession({
-        cwd,
-        harness: SUPPORTED_HARNESSES.find(
-          (harness) => harness.id === 'github-copilot',
-        )!,
-        harnessSessionId: createdRuntime.sessionId,
-        harnessMetadata: {
-          copilot: {
-            selectedModelId: currentModel.id,
-            fusionTier: currentModel.fusionTier,
-            thinkingLevel: createdRuntime.session.getThinkingLevel(),
-            activeLogin: createdRuntime.accountLogin,
-          },
-        },
-      });
-
-      if (await isUnmounted()) return null;
-
-      return { runtime: createdRuntime, plutonSession };
-    };
-
-    const init = (
-      cwd: string,
-      activeSession: Awaited<ReturnType<typeof getActiveSession>>,
-    ) => {
-      const sessionId = activeSession?.harnessSessionId;
-
-      if (
-        activeSession?.harness.id === 'github-copilot' &&
-        sessionId &&
-        activeSession.cwd === cwd
-      ) {
-        return resumeRuntime(activeSession, sessionId);
-      }
-
-      return createRuntime(cwd);
-    };
-
-    const setReadyState = (
-      initializedRuntime: PlutonCopilotSessionRuntime,
-      plutonSession: PlutonSession,
-      currentModel: ReturnType<
-        PlutonCopilotSessionAdapter['getCurrentModel']
-      >,
-      restoredMessages: PlutonCopilotChatMessage[],
-    ) => {
-      setState((current) => ({
-        ...current,
-        isReady: true,
-        error: null,
-        messages: restoredMessages,
-        accountLogin: initializedRuntime.accountLogin,
-        selectedModel:
-          currentModel.id === 'fusion'
-            ? 'Copilot Fusion'
-            : (modelCatalogRef.current.find(
-                (model) => model.id === currentModel.id,
-              )?.name ?? currentModel.id),
-        fusionTier:
-          currentModel.id === 'fusion' ? currentModel.fusionTier : undefined,
-        thinkingLevel: initializedRuntime.session.getThinkingLevel(),
-        plutonSession,
-      }));
-    };
-
-    const initialize = async () => {
-      try {
-        const cwd = process.cwd();
-        const activeSession = await getActiveSession();
-        const result = await init(cwd, activeSession);
-
-        if (!result || (await isUnmounted())) return;
-
-        const { runtime: initializedRuntime, plutonSession } = result;
-        const currentModel = initializedRuntime.session.getCurrentModel();
-        const restoredMessages = (
-          await initializedRuntime.session.getMessages()
-        ).map(
-          (message): PlutonCopilotChatMessage => ({
-            ...message,
-            status: 'completed',
-          }),
-        );
-
-        if (await isUnmounted()) return;
-
-        const catalog = await getCopilotModelCatalog();
-        if (await isUnmounted()) return;
-
-        modelCatalogRef.current = catalog.models;
-        sessionRef.current = initializedRuntime.session;
-
-        setReadyState(
-          initializedRuntime,
-          plutonSession,
-          currentModel,
-          restoredMessages,
-        );
-      } catch (error) {
-        await disposeRuntime();
-        if (!mounted) return;
-
-        setState((current) => ({
-          ...current,
-          error:
-            error instanceof Error
-              ? error.message
-              : 'Failed to initialize Copilot session.',
-          isReady: false,
-        }));
-      }
-    };
-
-    void initialize();
+    sessionRef.current = startup.runtime.session;
+    modelCatalogRef.current = startup.catalog.models;
+    const unsubscribe = subscribeStartupEvents(handleCopilotSessionEvents);
 
     return () => {
-      mounted = false;
-      void disposeRuntime();
+      unsubscribe();
+      void startup.runtime.session.dispose();
       sessionRef.current = null;
     };
-  }, [handleCopilotSessionEvents]);
+  }, [handleCopilotSessionEvents, startup]);
+
+
 
   const submitPrompt = useCallback(
     async (prompt: string) => {
