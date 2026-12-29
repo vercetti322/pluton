@@ -14,10 +14,10 @@ import type { CopilotReadyStartup } from '../../startup';
 export function ChatPage({
   startup,
   terminalWidth,
-}: {
+}: Readonly<{
   startup: CopilotReadyStartup;
   terminalWidth: number;
-}) {
+}>) {
   const transcriptRef = useRef<ScrollBoxRenderable>(null);
   const {
     messages,
@@ -34,7 +34,7 @@ export function ChatPage({
 
   const handleSubmit = (value: string) => {
     transcriptRef.current?.scrollTo(Infinity);
-    submitPrompt(value);
+    void submitPrompt(value);
   };
 
   return (
@@ -128,10 +128,14 @@ export function ChatPage({
           hints={[
             'ctrl + p for commands',
             ...(aiCredits !== undefined
-              ? [`${aiCreditsStatus === 'partial' ? '≥' : ''}${aiCredits.toFixed(1)} credits`]
+              ? [
+                  `${aiCreditsStatus === 'partial' ? '≥' : ''}${aiCredits.toFixed(1)} credits`,
+                ]
               : []),
             ...(context && context.tokenLimit > 0
-              ? [`${Math.round((context.currentTokens / context.tokenLimit) * 100)}% (${Math.round(context.tokenLimit / 1000)}k)`]
+              ? [
+                  `${Math.round((context.currentTokens / context.tokenLimit) * 100)}% (${Math.round(context.tokenLimit / 1000)}k)`,
+                ]
               : []),
           ]}
         />

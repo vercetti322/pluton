@@ -9,7 +9,7 @@ import { CopilotReadyStartup, CopilotStartup, initializeStartup } from './startu
 const MIN_WIDTH = 60;
 const WIDE_WIDTH = 95;
 
-export function App({ initialStartup }: { initialStartup: CopilotStartup }) {
+export function App({ initialStartup }: Readonly<{ initialStartup: CopilotStartup }>) {
   const { width, height } = useTerminalDimensions();
   const minHeight = width >= WIDE_WIDTH ? 27 : 33;
   const [startup, setStartup] = useState(initialStartup);
