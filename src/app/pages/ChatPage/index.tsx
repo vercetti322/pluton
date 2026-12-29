@@ -19,6 +19,7 @@ export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
     fusionTier,
     accountLogin,
     aiCredits,
+    aiCreditsStatus,
     context,
   } = useCopilotSession(startup);
   return (
@@ -104,7 +105,7 @@ export function ChatPage({ startup }: { startup: CopilotReadyStartup }) {
           hints={[
             'ctrl + p for commands',
             ...(aiCredits !== undefined
-              ? [`AI credits: ${aiCredits.toFixed(3)}`]
+              ? [`AI credits: ${aiCreditsStatus === 'partial' ? '≥' : ''}${aiCredits.toFixed(3)}`]
               : []),
             ...(context && context.tokenLimit > 0
               ? [`Context: ${Math.round((context.currentTokens / context.tokenLimit) * 100)}% of ${Math.round(context.tokenLimit / 1000)}k`]
