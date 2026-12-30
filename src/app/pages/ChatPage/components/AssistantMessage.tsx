@@ -8,6 +8,25 @@ interface AssistantMessageProps {
   durationMs?: number;
 }
 
+function formatDuration(durationMs: number): string {
+  const totalTenths = Math.max(0, Math.round(durationMs / 100));
+  const hours = Math.floor(totalTenths / 36_000);
+  const minutes = Math.floor((totalTenths % 36_000) / 600);
+  const secondsTenths = totalTenths % 600;
+  const seconds =
+    hours === 0 && minutes === 0
+      ? (secondsTenths / 10).toFixed(1)
+      : secondsTenths % 10 === 0
+        ? String(secondsTenths / 10)
+        : (secondsTenths / 10).toFixed(1);
+
+  return [
+    hours && `${hours}hr`,
+    minutes && `${minutes}m`,
+    secondsTenths && `${seconds}s`,
+  ].filter(Boolean).join(' ') || '0.0s';
+}
+
 export function AssistantMessage({
   content,
   model,
@@ -33,7 +52,7 @@ export function AssistantMessage({
           {durationMs !== undefined && (
             <>
               <text fg={THEME.colors.mutedForeground}>·</text>
-              <text fg={THEME.colors.mutedForeground}>{durationMs}ms</text>
+              <text fg={THEME.colors.mutedForeground}>{formatDuration(durationMs)}</text>
             </>
           )}
         </box>
