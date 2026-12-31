@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useKeyboard } from '@opentui/react';
 import type { ScrollBoxRenderable } from '@opentui/core';
-import type { PlutonCopilotModel } from '../../../../adapters/copilot/types';
+import type { PlutonSlashModelOption } from '../../../../core/handler';
 import { THEME } from '../../../../theme';
 
 interface ModelPickerProps {
-  models: readonly PlutonCopilotModel[];
+  models: readonly PlutonSlashModelOption[];
   selectedModelId?: string;
   onSelect: (modelId: string) => Promise<void>;
   onClose: () => void;
@@ -83,14 +83,11 @@ export function ModelPicker({
         justifyContent="center"
       >
         <box
-          width="75%"
+          width="37.5%"
           maxWidth={80}
           flexDirection="column"
           gap={1}
           padding={1}
-          border
-          borderStyle="heavy"
-          borderColor={THEME.colors.primary}
           backgroundColor={THEME.colors.surface}
         >
           <text fg={THEME.colors.primary}>Select a model</text>
@@ -116,7 +113,7 @@ export function ModelPicker({
                   >
                     <text fg={THEME.colors.foreground}>
                       {index === selectedIndex ? '› ' : '  '}
-                      {model.name} ({model.id})
+                      {model.name}
                     </text>
                   </box>
                 ))}

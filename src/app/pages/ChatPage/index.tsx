@@ -1,30 +1,45 @@
 import { useRef, useState } from 'react';
 import type { ScrollBoxRenderable } from '@opentui/core';
 import { useRenderer } from '@opentui/react';
+import { listSessions } from '../../../core/api';
 import { CopilotPrompt } from './components/CopilotPrompt';
 import { UserMessage } from './components/UserMessage';
 import { AssistantMessage } from './components/AssistantMessage';
 import { ThinkingBlock } from './components/ThinkingBlock';
+import { ModelPicker } from './components/ModelPicker';
+import { SessionPicker } from './components/SessionPicker';
 import { KeyHints } from '../../common/KeyHints';
 import { ToolExecution } from './components/ToolExecution';
-import { ModelPicker } from './components/ModelPicker';
 import { InfoPanel } from '../../common/InfoPanel';
 import PlutonLogo from '../../common/Logo';
 import { useCopilotSession } from '../../hooks/useCopilotSession';
-import type { CopilotReadyStartup } from '../../startup';
+import {
+  initializeStartup,
+  type CopilotReadyStartup,
+  type CopilotStartup,
+} from '../../startup';
 import { PlutonSlashCommandHandler } from '../../../core/handler';
 
 export function ChatPage({
   startup,
   terminalWidth,
+  onStartupChanged,
 }: Readonly<{
   startup: CopilotReadyStartup;
   terminalWidth: number;
+  onStartupChanged: (startup: CopilotStartup) => void;
 }>) {
   const transcriptRef = useRef<ScrollBoxRenderable>(null);
   const renderer = useRenderer();
   const [slashMenuOpen, setSlashMenuOpen] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [sessionPickerOpen, setSessionPickerOpen] = useState(false);
+  const [pickerModels, setPickerModels] = useState<
+    { id: string; name: string }[]
+  >([]);
+  const [pickerSessions, setPickerSessions] = useState<
+    Awaited<ReturnType<typeof listSessions>>
+  >([]);
   const [slashResponse, setSlashResponse] = useState<{
     content: string;
     isError: boolean;
@@ -36,6 +51,7 @@ export function ChatPage({
     error,
     selectedModel,
     selectedModelId,
+    isLoading,
     thinkingLevel,
     fusionTier,
     accountLogin,
@@ -43,6 +59,7 @@ export function ChatPage({
     aiCreditsStatus,
     context,
     selectModel,
+    renameSession,
     clearConversation,
   } = useCopilotSession(startup);
 
@@ -51,6 +68,8 @@ export function ChatPage({
       const handler = new PlutonSlashCommandHandler(startup.catalog, {
         clearConversation,
         selectModel,
+        renameSession,
+        listSessions,
         exit: () => renderer.destroy(),
       });
 
@@ -60,11 +79,23 @@ export function ChatPage({
           switch (result.type) {
             case 'models':
               setSlashResponse(null);
+              setPickerModels(result.models);
               setModelPickerOpen(true);
+              break;
+            case 'sessions':
+              setSlashResponse(null);
+              setPickerSessions(result.sessions);
+              setSessionPickerOpen(true);
               break;
             case 'model-selected':
               setSlashResponse({
                 content: `Selected model: ${result.modelId}`,
+                isError: false,
+              });
+              break;
+            case 'session-renamed':
+              setSlashResponse({
+                content: `Session name changed to ${result.name}`,
                 isError: false,
               });
               break;
@@ -92,6 +123,36 @@ export function ChatPage({
   const handleModelSelect = async (modelId: string) => {
     await selectModel(modelId);
     setModelPickerOpen(false);
+  };
+
+  const handleSessionSelect = async (sessionId: string) => {
+    if (isLoading) {
+      throw new Error('Wait for the current Copilot turn to finish first.');
+    }
+
+    if (sessionId === startup.plutonSession.id) {
+      setSessionPickerOpen(false);
+      return;
+    }
+
+    const nextStartup = await initializeStartup({ sessionId });
+    if (
+      !nextStartup.runtime ||
+      !nextStartup.plutonSession ||
+      !nextStartup.currentModel
+    ) {
+      throw new Error(nextStartup.error ?? 'Failed to initialize session.');
+    }
+
+    try {
+      await startup.runtime.session.dispose();
+    } catch (error) {
+      await nextStartup.runtime.session.dispose();
+      throw error;
+    }
+
+    onStartupChanged(nextStartup);
+    setSessionPickerOpen(false);
   };
 
   return (
@@ -210,10 +271,18 @@ export function ChatPage({
 
       {modelPickerOpen && (
         <ModelPicker
-          models={startup.catalog.models}
+          models={pickerModels}
           selectedModelId={selectedModelId}
           onSelect={handleModelSelect}
           onClose={() => setModelPickerOpen(false)}
+        />
+      )}
+      {sessionPickerOpen && (
+        <SessionPicker
+          sessions={pickerSessions}
+          activeSessionId={startup.plutonSession.id}
+          onSelect={handleSessionSelect}
+          onClose={() => setSessionPickerOpen(false)}
         />
       )}
     </box>

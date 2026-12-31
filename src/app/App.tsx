@@ -26,6 +26,11 @@ export function App({ initialStartup }: Readonly<{ initialStartup: CopilotStartu
     }
   }, []);
 
+  const handleStartupChanged = useCallback((nextStartup: CopilotStartup) => {
+    setStartup(nextStartup);
+    setStartupError(nextStartup.error ?? null);
+  }, []);
+
   if (width < MIN_WIDTH || height < minHeight) {
     return <ResizePage width={width} height={height} minWidth={MIN_WIDTH} minHeight={minHeight} />;
   }
@@ -39,7 +44,13 @@ export function App({ initialStartup }: Readonly<{ initialStartup: CopilotStartu
   }
 
   if (hasConfiguredHarness && startup.runtime && startup.currentModel && startup.plutonSession) {
-    return <ChatPage startup={startup as CopilotReadyStartup} terminalWidth={width} />;
+    return (
+      <ChatPage
+        startup={startup as CopilotReadyStartup}
+        terminalWidth={width}
+        onStartupChanged={handleStartupChanged}
+      />
+    );
   }
 
   return (

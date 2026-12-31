@@ -146,7 +146,8 @@ export function CopilotPrompt({
 
             <text fg={THEME.colors.foreground}>
               {selectedModel}
-              {activeTurnModel && selectedModel === 'Copilot Fusion'
+              {activeTurnModel &&
+              (selectedModel === 'Copilot Fusion' || selectedModel === 'Auto')
                 ? ` (${activeTurnModel})`
                 : ''}
             </text>

@@ -13,7 +13,9 @@ if (process.argv.includes('--version') || process.argv.includes('-v')) {
 
 let startup: CopilotStartup;
 try {
-  startup = await initializeStartup();
+  startup = await initializeStartup({
+    newSession: process.argv.includes('--new'),
+  });
 } catch (error) {
   startup = {
     authStatuses: {},

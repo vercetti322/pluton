@@ -104,6 +104,23 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
     [state.plutonSession],
   );
 
+  const renameSession = useCallback(
+    async (title: string) => {
+      const plutonSession = state.plutonSession;
+      if (!plutonSession) {
+        throw new Error('Pluton session is not ready.');
+      }
+
+      const updatedSession = await updateSession(plutonSession.id, { title });
+      setState((current) => ({
+        ...current,
+        title,
+        plutonSession: updatedSession,
+      }));
+    },
+    [state.plutonSession],
+  );
+
   const selectFusionTier = useCallback(
     async (tier: PlutonCopilotFusionTierId) => {
       const session = sessionRef.current;
@@ -552,6 +569,29 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
   useEffect(() => {
     sessionRef.current = startup.runtime.session;
     modelCatalogRef.current = startup.catalog.models;
+    const currentModel = startup.currentModel;
+    setState((current) => ({
+      ...current,
+      messages: startup.messages,
+      isLoading: false,
+      isReady: true,
+      error: null,
+      activity: null,
+      accountLogin: startup.runtime.accountLogin,
+      selectedModel:
+        currentModel.id === 'fusion'
+          ? 'Copilot Fusion'
+          : startup.catalog.models.find((model) => model.id === currentModel.id)
+              ?.name ?? currentModel.id,
+      selectedModelId: currentModel.id,
+      resolvedTurnModel: undefined,
+      fusionTier:
+        currentModel.id === 'fusion' ? currentModel.fusionTier : undefined,
+      thinkingLevel: startup.runtime.session.getThinkingLevel(),
+      context: undefined,
+      title: undefined,
+      plutonSession: startup.plutonSession,
+    }));
     void refreshUsage();
     void refreshContext();
     const unsubscribe = subscribeStartupEvents(handleCopilotSessionEvents);
@@ -633,6 +673,7 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
     submitPrompt,
     abort,
     selectModel,
+    renameSession,
     selectFusionTier,
     clearConversation,
   };

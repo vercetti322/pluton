@@ -41,7 +41,7 @@ export function SlashCommandMenu({
                   : THEME.colors.surface
               }
             >
-              <box width={8} flexShrink={0}>
+              <box width={12} flexShrink={0}>
                 <text fg={THEME.colors.foreground}>{command}</text>
               </box>
               <text fg={THEME.colors.mutedForeground}>{description}</text>

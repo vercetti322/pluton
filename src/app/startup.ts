@@ -7,7 +7,7 @@ import {
   PlutonCopilotThinkingLevel,
 } from '../adapters/copilot/types';
 import { PlutonSession, PlutonHarnessId } from '../core/types';
-import { getAllAuthStatuses, getActiveSession, createSession, setActiveSession } from '../core/api';
+import { getAllAuthStatuses, getActiveSession, getSession, createSession, setActiveSession } from '../core/api';
 import { createCopilotSessionRuntime, getCopilotModelCatalog, resumeCopilotSessionRuntime } from '../adapters/copilot/runtime';
 import { SUPPORTED_HARNESSES } from '../core/constants';
 
@@ -43,7 +43,9 @@ export function subscribeStartupEvents(handler: (event: PlutonCopilotSessionEven
   };
 }
 
-export async function initializeStartup(): Promise<CopilotStartup> {
+export async function initializeStartup(
+  options: { newSession?: boolean; sessionId?: string } = {},
+): Promise<CopilotStartup> {
   const authStatuses = await getAllAuthStatuses();
   const startup: CopilotStartup = {
     authStatuses,
@@ -56,17 +58,37 @@ export async function initializeStartup(): Promise<CopilotStartup> {
   let runtime: PlutonCopilotSessionRuntime | undefined;
   try {
     const cwd = process.cwd();
-    const activeSession = await getActiveSession();
+    const activeSession = options.sessionId
+      ? await getSession(options.sessionId)
+      : options.newSession
+        ? null
+        : await getActiveSession();
+
+    if (options.sessionId && !activeSession) {
+      throw new Error(`Pluton session not found: ${options.sessionId}`);
+    }
+
+    if (
+      options.sessionId &&
+      activeSession?.harness.id !== 'github-copilot'
+    ) {
+      throw new Error('Only GitHub Copilot Pluton sessions can be resumed.');
+    }
+
     const sessionId = activeSession?.harnessSessionId;
+    if (options.sessionId && !sessionId) {
+      throw new Error('The selected Pluton session has no Copilot session ID.');
+    }
+
     if (
       activeSession?.harness.id === 'github-copilot' &&
       sessionId &&
-      activeSession.cwd === cwd
+      (options.sessionId !== undefined || activeSession.cwd === cwd)
     ) {
       const metadata = activeSession.harnessMetadata?.copilot;
       runtime = await resumeCopilotSessionRuntime({
         sessionId,
-        cwd,
+        cwd: options.sessionId ? activeSession.cwd : cwd,
         modelId: metadata?.selectedModelId,
         fusionTier: metadata?.fusionTier as PlutonCopilotFusionTierId | undefined,
         thinkingLevel: metadata?.thinkingLevel as PlutonCopilotThinkingLevel | undefined,
