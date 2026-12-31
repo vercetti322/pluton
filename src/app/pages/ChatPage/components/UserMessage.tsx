@@ -21,7 +21,7 @@ export function UserMessage({ content }: Readonly<UserMessageProps>) {
         border={['left']}
         borderColor={THEME.colors.primary}
         borderStyle="heavy"
-        paddingX={2}
+        paddingX={1}
         paddingY={1}
       >
         <text fg={THEME.colors.foreground}>{content}</text>

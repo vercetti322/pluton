@@ -8,8 +8,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlutonCopilotSessionAdapter } from '../../adapters/copilot/adapter';
 import { PlutonSession } from '../../core/types';
 import { updateSession } from '../../core/api';
+import {
+  createCopilotSessionRuntime,
+  deleteCopilotSessionData,
+} from '../../adapters/copilot/runtime';
 import type { CopilotReadyStartup } from '../startup';
-import { subscribeStartupEvents } from '../startup';
+import { emitStartupEvent, subscribeStartupEvents } from '../startup';
 
 interface PlutonCopilotSessionState {
   messages: PlutonCopilotChatMessage[];
@@ -22,6 +26,8 @@ interface PlutonCopilotSessionState {
   fusionTier?: PlutonCopilotFusionTierId;
   accountLogin?: string;
   selectedModel?: string;
+  selectedModelId?: string;
+  resolvedTurnModel?: string;
   context?: { currentTokens: number; tokenLimit: number };
   title?: string;
   thinkingLevel?: string;
@@ -30,6 +36,7 @@ interface PlutonCopilotSessionState {
 
 export function useCopilotSession(startup: CopilotReadyStartup) {
   const sessionRef = useRef<PlutonCopilotSessionAdapter | null>(null);
+  const sessionIdRef = useRef(startup.runtime.sessionId);
   const messageIdRef = useRef(0);
   const modelCatalogRef = useRef<PlutonCopilotModel[]>([]);
   const turnStartedAtRef = useRef<number | null>(null);
@@ -43,6 +50,7 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
     selectedModel: startup.currentModel.id === 'fusion'
       ? 'Copilot Fusion'
       : startup.catalog.models.find((model) => model.id === startup.currentModel.id)?.name ?? startup.currentModel.id,
+    selectedModelId: startup.currentModel.id,
     fusionTier: startup.currentModel.id === 'fusion' ? startup.currentModel.fusionTier : undefined,
     thinkingLevel: startup.runtime.session.getThinkingLevel(),
     plutonSession: startup.plutonSession,
@@ -82,6 +90,7 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
 
       setState((current) => ({
         ...current,
+        selectedModelId: currentModel.id,
         selectedModel:
           currentModel.id === 'fusion'
             ? 'Copilot Fusion'
@@ -170,6 +179,90 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
     }
   }, []);
 
+  const clearConversation = useCallback(async () => {
+    const session = sessionRef.current;
+    const plutonSession = state.plutonSession;
+
+    if (!session || !plutonSession) {
+      throw new Error('Copilot session is not ready.');
+    }
+
+    if (state.isLoading) {
+      throw new Error(
+        'Wait for the current Copilot turn to finish before clearing.',
+      );
+    }
+
+    const currentModel = session.getCurrentModel();
+    const thinkingLevel = session.getThinkingLevel();
+    const nextRuntime = await createCopilotSessionRuntime({
+      cwd: plutonSession.cwd,
+      modelId: currentModel.id,
+      fusionTier: currentModel.fusionTier,
+      onEvent: emitStartupEvent,
+    });
+
+    let updatedSession: PlutonSession;
+    try {
+      if (thinkingLevel) {
+        await nextRuntime.session.setThinkingLevel(thinkingLevel);
+      }
+
+      updatedSession = await updateSession(plutonSession.id, {
+        harnessSessionId: nextRuntime.sessionId,
+        harnessMetadata: {
+          ...plutonSession.harnessMetadata,
+          copilot: {
+            ...plutonSession.harnessMetadata?.copilot,
+            selectedModelId: currentModel.id,
+            fusionTier: currentModel.fusionTier,
+            thinkingLevel,
+            activeLogin: nextRuntime.accountLogin,
+          },
+        },
+      });
+    } catch (error) {
+      try {
+        await nextRuntime.session.dispose();
+        await deleteCopilotSessionData(nextRuntime.sessionId);
+      } catch (cleanupError) {
+        throw new AggregateError(
+          [error, cleanupError],
+          'Failed to reset the Copilot conversation and clean up its new session.',
+        );
+      }
+
+      throw error;
+    }
+
+    const previousSessionId = sessionIdRef.current;
+    sessionRef.current = nextRuntime.session;
+    sessionIdRef.current = nextRuntime.sessionId;
+    setState((current) => ({
+      ...current,
+      messages: [],
+      error: null,
+      activity: null,
+      resolvedTurnModel: undefined,
+      isLoading: false,
+      aiCredits: undefined,
+      aiCreditsStatus: undefined,
+      context: undefined,
+      title: undefined,
+      plutonSession: updatedSession,
+    }));
+
+    await session.dispose();
+    await deleteCopilotSessionData(previousSessionId);
+    await refreshUsage();
+    await refreshContext();
+  }, [
+    refreshContext,
+    refreshUsage,
+    state.isLoading,
+    state.plutonSession,
+  ]);
+
   const handleCopilotSessionEvents = useCallback(
     (event: PlutonCopilotSessionEvent) => {
       if (event.type === 'assistant.turn_start' && !event.agentId) {
@@ -200,10 +293,20 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
           case 'assistant.turn_start': {
             messages = messages.map((message, index) =>
               index === assistantIndex
-                ? { ...message, status: 'streaming' }
+                ? {
+                    ...message,
+                    status: 'streaming',
+                    model: event.data.model ?? message.model,
+                  }
                 : message,
             );
-            return { ...current, messages, isLoading: true };
+            return {
+              ...current,
+              messages,
+              isLoading: true,
+              resolvedTurnModel:
+                event.data.model ?? current.resolvedTurnModel,
+            };
           }
 
           case 'assistant.intent': {
@@ -258,7 +361,11 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
                   }
                 : message,
             );
-            return { ...current, messages };
+            return {
+              ...current,
+              messages,
+              resolvedTurnModel: event.data.model ?? current.resolvedTurnModel,
+            };
           }
 
           case 'assistant.turn_end': {
@@ -272,7 +379,12 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
                   }
                 : message,
             );
-            return { ...current, messages, activity: undefined };
+            return {
+              ...current,
+              messages,
+              activity: undefined,
+              resolvedTurnModel: event.data.model ?? current.resolvedTurnModel,
+            };
           }
 
           case 'tool.execution_start': {
@@ -522,5 +634,6 @@ export function useCopilotSession(startup: CopilotReadyStartup) {
     abort,
     selectModel,
     selectFusionTier,
+    clearConversation,
   };
 }

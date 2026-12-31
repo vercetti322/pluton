@@ -1,15 +1,18 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { ScrollBoxRenderable } from '@opentui/core';
+import { useRenderer } from '@opentui/react';
 import { CopilotPrompt } from './components/CopilotPrompt';
 import { UserMessage } from './components/UserMessage';
 import { AssistantMessage } from './components/AssistantMessage';
 import { ThinkingBlock } from './components/ThinkingBlock';
 import { KeyHints } from '../../common/KeyHints';
 import { ToolExecution } from './components/ToolExecution';
+import { ModelPicker } from './components/ModelPicker';
 import { InfoPanel } from '../../common/InfoPanel';
 import PlutonLogo from '../../common/Logo';
 import { useCopilotSession } from '../../hooks/useCopilotSession';
 import type { CopilotReadyStartup } from '../../startup';
+import { PlutonSlashCommandHandler } from '../../../core/handler';
 
 export function ChatPage({
   startup,
@@ -19,22 +22,76 @@ export function ChatPage({
   terminalWidth: number;
 }>) {
   const transcriptRef = useRef<ScrollBoxRenderable>(null);
+  const renderer = useRenderer();
+  const [slashMenuOpen, setSlashMenuOpen] = useState(false);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [slashResponse, setSlashResponse] = useState<{
+    content: string;
+    isError: boolean;
+  } | null>(null);
   const {
     messages,
+    resolvedTurnModel,
     submitPrompt,
     error,
     selectedModel,
+    selectedModelId,
     thinkingLevel,
     fusionTier,
     accountLogin,
     aiCredits,
     aiCreditsStatus,
     context,
+    selectModel,
+    clearConversation,
   } = useCopilotSession(startup);
 
   const handleSubmit = (value: string) => {
+    if (value.startsWith('/')) {
+      const handler = new PlutonSlashCommandHandler(startup.catalog, {
+        clearConversation,
+        selectModel,
+        exit: () => renderer.destroy(),
+      });
+
+      void handler
+        .handle(value)
+        .then((result) => {
+          switch (result.type) {
+            case 'models':
+              setSlashResponse(null);
+              setModelPickerOpen(true);
+              break;
+            case 'model-selected':
+              setSlashResponse({
+                content: `Selected model: ${result.modelId}`,
+                isError: false,
+              });
+              break;
+            case 'cleared':
+            case 'exited':
+              setSlashResponse(null);
+              break;
+          }
+        })
+        .catch((error: unknown) => {
+          setSlashResponse({
+            content:
+              error instanceof Error ? error.message : 'Slash command failed.',
+            isError: true,
+          });
+        });
+      return;
+    }
+
+    setSlashResponse(null);
     transcriptRef.current?.scrollTo(Infinity);
     void submitPrompt(value);
+  };
+
+  const handleModelSelect = async (modelId: string) => {
+    await selectModel(modelId);
+    setModelPickerOpen(false);
   };
 
   return (
@@ -60,7 +117,7 @@ export function ChatPage({
         scrollY
         stickyScroll
         stickyStart="bottom"
-        marginBottom={1}
+        marginBottom={2}
         verticalScrollbarOptions={{ visible: false }}
       >
         <box width="100%" flexDirection="column" gap={1} paddingTop={1}>
@@ -90,8 +147,6 @@ export function ChatPage({
                   <AssistantMessage
                     streaming={message.status === 'streaming'}
                     content={message.content}
-                    durationMs={message.durationMs}
-                    model={message.model}
                   />
                 )}
               </box>
@@ -102,13 +157,22 @@ export function ChatPage({
               <text fg="#F87171">{error}</text>
             </box>
           )}
+          {slashResponse && (
+            <box paddingX={5}>
+              <text fg={slashResponse.isError ? '#F87171' : '#9CA3AF'}>
+                {slashResponse.content}
+              </text>
+            </box>
+          )}
         </box>
       </scrollbox>
 
       <box paddingRight={1} flexShrink={0}>
         <CopilotPrompt
           onSubmit={handleSubmit}
+          onSlashMenuOpenChange={setSlashMenuOpen}
           selectedModel={selectedModel ?? '...'}
+          activeTurnModel={resolvedTurnModel}
           thinkingLevel={thinkingLevel}
           fusionTier={
             selectedModel === 'Copilot Fusion' ? fusionTier : undefined
@@ -126,7 +190,9 @@ export function ChatPage({
       >
         <KeyHints
           hints={[
-            'ctrl + p for commands',
+            slashMenuOpen
+              ? '↑↓ navigate · Enter select · Esc dismiss'
+              : 'ctrl + p for commands',
             ...(aiCredits !== undefined
               ? [
                   `${aiCreditsStatus === 'partial' ? '≥' : ''}${aiCredits.toFixed(1)} credits`,
@@ -141,6 +207,15 @@ export function ChatPage({
         />
         <InfoPanel />
       </box>
+
+      {modelPickerOpen && (
+        <ModelPicker
+          models={startup.catalog.models}
+          selectedModelId={selectedModelId}
+          onSelect={handleModelSelect}
+          onClose={() => setModelPickerOpen(false)}
+        />
+      )}
     </box>
   );
 }
